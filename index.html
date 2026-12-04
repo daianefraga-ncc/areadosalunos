@@ -8734,6 +8734,10 @@ async function bootstrapData(){
     oQueFoiInvestigado:n.o_que_foi_investigado||'', qualNovidade:n.qual_novidade||'',
     oQueAconteceCerebro:n.o_que_acontece_cerebro||'', oQueMudaPratica:n.o_que_muda_pratica||'',
     limitacoesCuidados:n.limitacoes_cuidados||'',
+    populacaoInvestigada:n.populacao_investigada||'', oQueMotivou:n.o_que_motivou||'',
+    comoFoiConduzido:n.como_foi_conduzido||'', oQueDescobriram:n.o_que_descobriram||'',
+    comoInterpretar:n.como_interpretar||'', conhecimentoCompartilhar:n.conhecimento_compartilhar||'',
+    textoCompletoDisponivel:!!n.texto_completo_disponivel,
   }));
 
   ESTUDOS.length = 0;
@@ -11032,10 +11036,27 @@ function estudoFavoritoBtnHtml(n){
   const ativo = MEUS_FAVORITOS_ESTUDOS.has(n.id);
   return `<button type="button" class="btn-mini btn-favorito${ativo?' ativo':''}" data-fav-estudo-dia="${n.id}">${icon('bookmark','tiny')} ${ativo?'Favoritado':'Favoritar'}</button>`;
 }
-// Texto completo pronto pra copiar/baixar — usa a ficha nova (5 seções) quando existe, senão cai pro
-// resumo antigo (fichas geradas antes do NCC Science Update ganhar essa estrutura).
+// Texto completo pronto pra copiar/baixar — usa a ficha nova (10 blocos, pedido de aprofundamento da
+// Daiane) quando existe, senão cai pra ficha antiga (5 blocos) e por fim pro resumo bem antigo (fichas
+// geradas antes do NCC Science Update ganhar qualquer uma dessas estruturas).
 function montarTextoEstudoCompleto(n){
   const ref = `Fonte: ${n.periodico}${n.autores? ' — '+n.autores:''}${n.dataPublicacao? ' ('+n.dataPublicacao.slice(0,4)+')':''}\n${n.link}`;
+  if(n.oQueMotivou){
+    const blocos = [n.tituloPt];
+    if(n.populacaoInvestigada) blocos.push(`População investigada\n${n.populacaoInvestigada}`);
+    blocos.push(`O que motivou esta investigação\n${n.oQueMotivou}`);
+    blocos.push(`Como o estudo foi conduzido\n${n.comoFoiConduzido || '—'}`);
+    blocos.push(`O que os pesquisadores descobriram\n${n.oQueDescobriram}`);
+    blocos.push(`Qual é a verdadeira novidade científica\n${n.qualNovidade}`);
+    blocos.push(`Bases neurobiológicas e mecanismos envolvidos\n${n.oQueAconteceCerebro || 'Este estudo não investigou mecanismos cerebrais diretamente.'}`);
+    blocos.push(`Como interpretar esses resultados\n${n.comoInterpretar || '—'}`);
+    blocos.push(`Implicações para a prática profissional\n${n.oQueMudaPratica}`);
+    blocos.push(`Limitações e cuidados na interpretação\n${n.limitacoesCuidados || '—'}`);
+    if(n.conhecimentoCompartilhar) blocos.push(`Conhecimento para compartilhar\n${n.conhecimentoCompartilhar}`);
+    blocos.push(n.textoCompletoDisponivel? 'Ficha baseada no texto completo do artigo (acesso aberto via PubMed Central).' : 'Ficha baseada no resumo (abstract) público do estudo — o texto completo é pago nesse periódico.');
+    blocos.push(ref);
+    return blocos.join('\n\n');
+  }
   if(n.oQueFoiInvestigado){
     return [
       n.tituloPt, '',
@@ -11072,11 +11093,43 @@ function estudoDiaRowHtml(n){
     </button>
   `;
 }
-// As 5 seções da ficha completa (quando o estudo já foi gerado com a estrutura nova do NCC Science
-// Update) — cada uma com ícone próprio. Fichas antigas (antes dessa estrutura) não têm esses campos
-// preenchidos e continuam caindo no bloco único de resumo (ver estudoDiaDetailHtml).
+// As 9 seções da ficha aprofundada (pedido da Daiane de ir além do resumo — contexto, metodologia,
+// resultados com números, novidade real, mecanismos, interpretação, prática, limitações e uma síntese
+// pronta pra compartilhar), usada quando o estudo já foi gerado com essa estrutura. Fichas da versão
+// anterior (5 seções) caem em estudoDiaFichaSecoesAntigaHtml, e as bem antigas no resumo único (ver
+// estudoDiaDetailHtml).
 function estudoDiaFichaSecoesHtml(n){
-  if(!n.oQueFoiInvestigado) return null;
+  if(n.oQueMotivou) return estudoDiaFichaSecoesNovaHtml(n);
+  if(n.oQueFoiInvestigado) return estudoDiaFichaSecoesAntigaHtml(n);
+  return null;
+}
+function estudoDiaFichaSecoesNovaHtml(n){
+  const secoes = [
+    {icone:'compass', titulo:'O que motivou esta investigação', texto:n.oQueMotivou},
+    {icone:'filter', titulo:'Como o estudo foi conduzido', texto:n.comoFoiConduzido || 'Metodologia não detalhada na fonte disponível.'},
+    {icone:'flag', titulo:'O que os pesquisadores descobriram', texto:n.oQueDescobriram},
+    {icone:'bookmark', titulo:'Qual é a verdadeira novidade científica', texto:n.qualNovidade, destaque:true},
+    {icone:'neuro', titulo:'Bases neurobiológicas e mecanismos envolvidos', texto:n.oQueAconteceCerebro || 'Este estudo não investigou mecanismos cerebrais diretamente.'},
+    {icone:'book', titulo:'Como interpretar esses resultados', texto:n.comoInterpretar || 'Discussão não detalhada na fonte disponível.'},
+    {icone:'target', titulo:'Implicações para a prática profissional', texto:n.oQueMudaPratica, destaque:true},
+    {icone:'alert', titulo:'Limitações e cuidados na interpretação', texto:n.limitacoesCuidados || 'Sem limitações específicas informadas.'},
+  ];
+  const compartilhar = n.conhecimentoCompartilhar? `
+    <div class="ficha-secao destaque">
+      <div class="fs-icon">${icon('upload','tiny')}</div>
+      <div class="fs-body"><h4>Conhecimento para compartilhar</h4><p>${escapeHtml(n.conhecimentoCompartilhar)}</p></div>
+    </div>
+  ` : '';
+  return `<div class="ficha-secoes">${secoes.map(s=>`
+    <div class="ficha-secao${s.destaque?' destaque':''}">
+      <div class="fs-icon">${icon(s.icone,'tiny')}</div>
+      <div class="fs-body"><h4>${s.titulo}</h4><p>${escapeHtml(s.texto)}</p></div>
+    </div>
+  `).join('')}${compartilhar}</div>`;
+}
+// Versão anterior (5 seções) — mantida só pros estudos já publicados com essa estrutura antes do
+// aprofundamento pedido pela Daiane.
+function estudoDiaFichaSecoesAntigaHtml(n){
   const secoes = [
     {icone:'compass', titulo:'O que foi investigado', texto:n.oQueFoiInvestigado},
     {icone:'flag', titulo:'Qual a novidade', texto:n.qualNovidade, destaque:true},
@@ -11098,9 +11151,9 @@ function estudoDiaDetailHtml(n){
       <div class="novidade-data">${estudoDiaMetaHtml(n)}</div>
       <h3>${escapeHtml(n.tituloPt)}</h3>
       ${estudoDiaTematicaHtml(n)}
-      <div class="novidade-fonte">Título original: ${escapeHtml(n.tituloOriginal)}${n.autores? ' — '+escapeHtml(n.autores) : ''}</div>
+      <div class="novidade-fonte">Título original: ${escapeHtml(n.tituloOriginal)}${n.autores? ' — '+escapeHtml(n.autores) : ''}${n.populacaoInvestigada? '<br>População investigada: '+escapeHtml(n.populacaoInvestigada) : ''}</div>
       ${fichaNova || `<div class="estudo-resumo-box">${formatEstudoTexto(n.resumoPratico||'')}</div>`}
-      <p class="section-sub" style="margin:8px 0 0">Ficha gerada por IA com base no abstract público do estudo — não temos acesso ao texto completo, que é pago nesse periódico.</p>
+      <p class="section-sub" style="margin:8px 0 0">${n.oQueMotivou? (n.textoCompletoDisponivel? 'Ficha gerada por IA com base no texto completo do artigo, em acesso aberto via PubMed Central.' : 'Ficha gerada por IA com base no resumo (abstract) público do estudo — o texto completo é pago nesse periódico e não foi usado.') : 'Ficha gerada por IA com base no abstract público do estudo — não temos acesso ao texto completo, que é pago nesse periódico.'}</p>
       <div class="novidade-actions">
         <a class="btn-mini" href="${escapeAttr(n.link)}" target="_blank" rel="noopener noreferrer">${icon('externallink','tiny')} Abrir estudo original</a>
         ${n.abstractOriginal? `<button type="button" class="btn-mini" data-toggle-abstract-original="${n.id}">${icon('book','tiny')} Ver abstract original (em inglês)</button>` : ''}
@@ -19781,15 +19834,16 @@ function renderConteudo(){
 
     ${conteudoSectionHeaderHtml('sec-estudos-dia', 'neuro', 'NCC Science Update — Ciência em Atualização (gerado automaticamente)')}
     ${conteudoAberto('sec-estudos-dia')? `
-    <p class="section-sub" style="margin-top:-6px">Essa é a área de notícias/atualização científica do app (o antigo mural de notícias gerais saiu do Início e da área da equipe). Todo dia, um robô busca estudos reais e recentes nas 10 áreas pedidas (neurociência do desenvolvimento, neuroplasticidade, transtornos do neurodesenvolvimento, funções executivas, saúde mental infantojuvenil, socioemocional, comportamento, educação/inclusão, puberdade/adolescência e intervenções baseadas em evidências), em JAMA Pediatrics, Nature Reviews, PNAS e um grupo amplo de periódicos de psicologia, educação e saúde mental. Filtra só os que têm aplicação prática pra professoras(es), psicólogas(os) ou orientação familiar, e já publica até 3 deles direto pros alunos com a ficha completa gerada por IA — sem passar por revisão antes. Use "Pausar" ou "Remover" aqui se algum card vier com algo errado ou fora do tema.</p>
+    <p class="section-sub" style="margin-top:-6px">Essa é a área de notícias/atualização científica do app (o antigo mural de notícias gerais saiu do Início e da área da equipe). Todo dia, um robô busca estudos reais e recentes nas 10 áreas pedidas (neurociência do desenvolvimento, neuroplasticidade, transtornos do neurodesenvolvimento, funções executivas, saúde mental infantojuvenil, socioemocional, comportamento, educação/inclusão, puberdade/adolescência e intervenções baseadas em evidências), em JAMA Pediatrics, Nature Reviews, PNAS e um grupo amplo de periódicos de psicologia, educação e saúde mental. Filtra só os que têm aplicação prática pra professoras(es), psicólogas(os) ou orientação familiar. Pra cada um, tenta usar o texto completo do artigo (quando está em acesso aberto no PubMed Central) e, só se não achar, cai pro abstract público — e publica até 3 deles direto pros alunos com a ficha aprofundada gerada por IA (10 blocos: contexto, metodologia, resultados, novidade, mecanismos, interpretação, prática, limitações e síntese pra compartilhar), sem passar por revisão antes. Use "Pausar" ou "Remover" aqui se algum card vier com algo errado ou fora do tema.</p>
     <div class="table-wrap">
       <table class="check-table">
-        <thead><tr><th>Título (PT)</th><th>Área temática</th><th>Periódico</th><th>Tipo</th><th>Publicado em</th><th>Situação</th><th></th></tr></thead>
+        <thead><tr><th>Título (PT)</th><th>Área temática</th><th>Fonte</th><th>Periódico</th><th>Tipo</th><th>Publicado em</th><th>Situação</th><th></th></tr></thead>
         <tbody>
           ${ESTUDOS_CIENTIFICOS.map(n=>`
             <tr>
               <td style="min-width:200px">${escapeHtml(n.tituloPt)}</td>
               <td style="min-width:150px;color:var(--text-mute)">${n.areaTematica? escapeHtml(AREA_TEMATICA_LABELS[n.areaTematica]||n.areaTematica) : '—'}</td>
+              <td style="min-width:110px">${n.textoCompletoDisponivel? '<span class="resp-pill">Texto completo</span>' : '<span class="resp-pill" style="opacity:.7">Abstract</span>'}</td>
               <td style="min-width:140px;color:var(--text-mute)">${escapeHtml(n.periodico)}</td>
               <td><span class="resp-pill">${estudoDiaTipoLabel(n)}</span></td>
               <td style="white-space:nowrap">${n.publicadoEm? new Date(n.publicadoEm).toLocaleDateString('pt-BR') : '—'}</td>
@@ -19799,7 +19853,7 @@ function renderConteudo(){
                 <button class="btn-mini danger" data-del-estudo-dia="${n.id}">${icon('trash')} Remover</button>
               </td>
             </tr>
-          `).join('') || `<tr><td colspan="7" style="color:var(--text-mute)">Nenhum estudo gerado ainda.</td></tr>`}
+          `).join('') || `<tr><td colspan="8" style="color:var(--text-mute)">Nenhum estudo gerado ainda.</td></tr>`}
         </tbody>
       </table>
     </div>` : ''}

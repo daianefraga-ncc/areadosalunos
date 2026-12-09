@@ -1930,13 +1930,21 @@
 
     <button class="nav-item" data-view="inicio"></button>
 
-    <div class="nav-group-label">Área Coletiva</div>
+    <div class="nav-group-label" id="nav-group-coletiva">Área Coletiva</div>
     <button class="nav-item" data-view="aulas"></button>
     <button class="nav-item" data-view="comunidade"></button>
     <button class="nav-item" data-view="ranking"></button>
     <button class="nav-item" data-view="agenda"></button>
     <button class="nav-item" data-view="clubelivro"></button>
     <button class="nav-item" data-view="estudos"></button>
+
+    <!-- Só aparece (com itens reorganizados por ordem, via style.order) pra quem é da Pós-Graduação NCC
+         (tier 'pgncc') — ver setRole(). Pros demais tiers, continua tudo escondido e exatamente como
+         era antes desta área existir. -->
+    <div class="nav-group-label" id="nav-group-neuroplat" style="display:none">Ferramentas NeuroPlat</div>
+    <button class="nav-item" id="nav-biblioteca-science" style="display:none"></button>
+    <button class="nav-item" id="nav-science-update" style="display:none"></button>
+    <button class="nav-item" data-view="estudosdecaso" style="display:none"></button>
 
     <div class="nav-group-label" id="nav-group-metodo">Painel Profissional e Mentoria</div>
     <button class="nav-item shared" data-view="painel"></button>
@@ -2028,6 +2036,7 @@
       <div class="view" id="view-agenda"></div>
       <div class="view" id="view-materiais"></div>
       <div class="view" id="view-clubelivro"></div>
+      <div class="view" id="view-estudosdecaso"></div>
       <div class="view" id="view-dashboard"></div>
       <div class="view" id="view-dashboardmentoria"></div>
       <div class="view" id="view-painel"></div>
@@ -2187,6 +2196,7 @@ const NAV_LABELS = {
   inicio:['home','Início'], aulas:['film','Aulas'], comunidade:['users','Comunidade'],
   ranking:['award','Ranking'],
   agenda:['calendar','Agenda ao Vivo'], materiais:['folder','Materiais'], clubelivro:['book','Clube do Livro'],
+  estudosdecaso:['bookmark','Meus Estudos de Caso'],
   dashboard:['chart','Dashboard do Curso'], dashboardmentoria:['chart','Dashboard da Mentoria'],
   painel:['compass','Painel Profissional'],
   biblioteca:['biblioteca','Desenvolvimento de Serviços para a Infância'],
@@ -10005,10 +10015,7 @@ function renderLogin(){
       errEl.textContent = 'Código de acesso inválido ou já utilizado. Confira com a equipe interna.';
       errEl.style.display='block'; return;
     }
-    /* O código vai junto com o cadastro (access_code): o banco (handle_new_user) confere e aplica na hora
-       em que a conta é criada — assim o acesso certo fica garantido mesmo que a pessoa confirme o e-mail
-       e entre por outro navegador/celular. O setPendingAccessCode abaixo continua só como reserva. */
-    const { data, error } = await sb.auth.signUp({ email, password: senha, options:{ data:{ name: nome, initials, access_code: codigo } } });
+    const { data, error } = await sb.auth.signUp({ email, password: senha, options:{ data:{ name: nome, initials } } });
     btn.disabled = false; btn.textContent = 'Criar conta';
     if(error){
       errEl.textContent = /already/i.test(error.message||'') ? 'Este e-mail já está cadastrado.' : 'Não foi possível criar a conta.';
@@ -10074,6 +10081,24 @@ function setupNav(){
     const [ic,label] = NAV_LABELS[view];
     btn.innerHTML = `${icon(ic)}<span>${label}</span>`;
     btn.addEventListener('click',()=>goTo(view));
+  });
+  /* "Biblioteca Científica" e "NCC Science Update" no menu (só aparecem pra quem é da Pós-Graduação
+     NCC, tier 'pgncc' — ver setRole): não são "views" de verdade, abrem os mesmos modais já usados no
+     card de acesso rápido do Início (ver acessoRapidoHtml/bindAcessoRapido), então são ligados à parte
+     aqui, igual ao padrão já usado em nav-prontuarios/nav-neurotodasidades. */
+  const navBibliotecaScience = document.getElementById('nav-biblioteca-science');
+  navBibliotecaScience.innerHTML = `${icon('biblioteca')}<span>Biblioteca Científica</span>`;
+  navBibliotecaScience.addEventListener('click',()=>{
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebar-backdrop').classList.remove('open');
+    abrirBibliotecaScienceUpdate();
+  });
+  const navScienceUpdate = document.getElementById('nav-science-update');
+  navScienceUpdate.innerHTML = `${icon('newspaper')}<span>NCC Science Update</span>`;
+  navScienceUpdate.addEventListener('click',()=>{
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebar-backdrop').classList.remove('open');
+    openEstudosDiaMural();
   });
   document.getElementById('logout-btn').innerHTML = `${icon('logout')}<span>Sair</span>`;
   document.getElementById('logout-btn').addEventListener('click', async ()=>{
@@ -10382,8 +10407,36 @@ function setRole(role){
      Ferramentas NCC pro Curso Gravado). getViewingTier() resolve pro tier de quem está sendo visto — a
      própria conta, ou o mentorado selecionado pela equipe interna. */
   const viewingTier = getViewingTier();
+  /* Conta criada sem um código de acesso válido (ver handle_new_user no banco): não ganha nenhum tier
+     de verdade, fica com tier 'sem_acesso'. Bloqueia a plataforma inteira (menu inteiro escondido, só
+     "Início" mostra um aviso pra procurar a equipe) até alguém da equipe interna liberar manualmente o
+     tier certo (ver tierSelectHtml, na Visão Geral). Só se aplica ao próprio aluno vendo a conta dele —
+     a equipe interna sempre continua com acesso total ao que é dela. */
+  const isSemAcessoView = role==='aluno' && viewingTier==='sem_acesso';
+  if(isSemAcessoView){
+    document.querySelectorAll('.nav-item[data-view]').forEach(el=>{ el.style.display = 'none'; });
+    document.querySelectorAll('.nav-group-label').forEach(el=>{ el.style.display = 'none'; });
+    document.getElementById('nav-prontuarios').style.display = 'none';
+    document.getElementById('nav-neurotodasidades').style.display = 'none';
+    document.getElementById('nav-biblioteca-science').style.display = 'none';
+    document.getElementById('nav-science-update').style.display = 'none';
+    document.getElementById('profile-dropdown-label').style.display = 'none';
+    document.getElementById('profile-options').style.display = 'none';
+    document.getElementById('open-cadastro').innerHTML = `${icon('idcard')}<span>Meus Dados Cadastrais</span>`;
+    renderProfile();
+    updateNotifBadge();
+    goTo('inicio'); // sempre força a tela de Início de novo, mesmo se já estava nela (pra trocar o conteúdo)
+    return;
+  }
   const isCursoView = role==='aluno' && viewingTier==='curso';
   const isMentoradoView = role==='aluno' && viewingTier==='mentorado';
+  /* Pós-Graduação NCC (tier 'pgncc'): alguns rótulos do menu mudam só pra esse tier (ver reorganização
+     completa lá embaixo, no fim de setRole) — mas isso precisa ser decidido JÁ AQUI, antes dos blocos
+     abaixo que leem NAV_LABELS.agenda pra desenhar o cadeado, senão o cadeado usaria o rótulo antigo. */
+  const isPgnccView = role==='aluno' && viewingTier==='pgncc';
+  NAV_LABELS.agenda[1] = isPgnccView ? 'Agenda de Aulas ao Vivo' : 'Agenda ao Vivo';
+  NAV_LABELS.comunidade[1] = isPgnccView ? 'Comunidade de Profissionais' : 'Comunidade';
+  NAV_LABELS.estudos[1] = isPgnccView ? 'Dialogador Científico' : 'Biblioteca Científica';
   /* Área Coletiva (Aulas, Comunidade, Ranking, Agenda ao Vivo, Clube do Livro, Biblioteca Científica) é
      igual pra qualquer tier de aluno — Curso Gravado, Mentoria, Formação e PGNCC. */
   ['inicio','aulas','comunidade','ranking','clubelivro','estudos'].forEach(v=>{
@@ -10492,6 +10545,44 @@ function setRole(role){
      Curso agora é aberto pra qualquer tier, então também não redireciona mais. */
   if(role==='aluno' && isCursoView && ['sessoes','metas'].includes(currentView)){ goTo('inicio'); }
   if(role==='staff' && ['inicio','aulas','comunidade','ranking','dashboard','dashboardmentoria','painel','palestras','projetoacademico','biblioteca','estudos','sessoes','metas'].includes(currentView)){ goTo('visaogeral'); }
+  /* Menu específico da Pós-Graduação NCC (tier 'pgncc') — pedido da Daiane (dez/2026): agrupa os itens
+     do dia a dia da Pós sob "Pós-Graduação" e as ferramentas de ciência sob "Ferramentas NeuroPlat",
+     sem esconder nada do resto do índice (que continua com o mesmo cadeado de sempre pra quem não é da
+     Mentoria — ver comentário lá em cima: "não esconda, deixe só bloqueado"). Só reorganiza
+     visualmente (via style.order — a barra lateral já é um flex column) e troca o texto de alguns
+     rótulos; pros demais tiers, tudo volta exatamente como era. isPgnccView e os três rótulos já foram
+     decididos lá em cima (antes do cadeado da Agenda ao Vivo ser desenhado). */
+  const coletivaLabel = document.getElementById('nav-group-coletiva');
+  if(coletivaLabel) coletivaLabel.textContent = isPgnccView ? 'Pós-Graduação' : 'Área Coletiva';
+  const comunidadeBtn = document.querySelector('.nav-item[data-view="comunidade"]');
+  if(comunidadeBtn) comunidadeBtn.innerHTML = `${icon(NAV_LABELS.comunidade[0])}<span>${NAV_LABELS.comunidade[1]}</span>`;
+  const estudosBtn = document.querySelector('.nav-item[data-view="estudos"]');
+  if(estudosBtn) estudosBtn.innerHTML = `${icon(NAV_LABELS.estudos[0])}<span>${NAV_LABELS.estudos[1]}</span>`;
+  const neuroplatLabel = document.getElementById('nav-group-neuroplat');
+  if(neuroplatLabel) neuroplatLabel.style.display = isPgnccView ? 'flex' : 'none';
+  const navBiblioteca = document.getElementById('nav-biblioteca-science');
+  if(navBiblioteca) navBiblioteca.style.display = isPgnccView ? 'flex' : 'none';
+  const navScience = document.getElementById('nav-science-update');
+  if(navScience) navScience.style.display = isPgnccView ? 'flex' : 'none';
+  const estudosDeCasoBtn = document.querySelector('.nav-item[data-view="estudosdecaso"]');
+  if(estudosDeCasoBtn) estudosDeCasoBtn.style.display = isPgnccView ? 'flex' : 'none';
+  const PGNCC_NAV_ORDER = [
+    ['id','nav-group-coletiva'], ['view','aulas'], ['view','agenda'], ['view','comunidade'], ['view','ranking'],
+    ['id','nav-group-neuroplat'], ['view','estudos'], ['id','nav-biblioteca-science'], ['id','nav-science-update'],
+    ['view','estudosdecaso'], ['view','clubelivro'],
+    ['id','nav-group-metodo'], ['view','painel'], ['view','palestras'], ['view','projetoacademico'], ['view','biblioteca'],
+    ['id','nav-group-individual'], ['view','dashboard'], ['view','dashboardmentoria'], ['view','metas'], ['view','sessoes'],
+    ['id','nav-group-integracao'], ['id','nav-prontuarios'], ['id','nav-neurotodasidades'],
+  ];
+  PGNCC_NAV_ORDER.forEach(([kind,key],i)=>{
+    const el = kind==='id' ? document.getElementById(key) : document.querySelector(`.nav-item[data-view="${key}"]`);
+    if(el) el.style.order = isPgnccView ? String(i+1) : '';
+  });
+  /* "Sair" (sidebar-footer) usa margin-top:auto pra ficar sempre colado embaixo — isso só funciona
+     enquanto ele continuar com o maior "order" da barra lateral, senão pularia pro meio da lista
+     assim que os itens acima ganhassem um order explícito. */
+  const sidebarFooter = document.querySelector('.sidebar-footer');
+  if(sidebarFooter) sidebarFooter.style.order = isPgnccView ? String(PGNCC_NAV_ORDER.length+1) : '';
 }
 
 function renderProfile(){
@@ -10559,7 +10650,7 @@ function goTo(view){
 
 function renderCurrentView(){
   const map = {inicio:renderInicio, aulas:renderAulas, comunidade:renderComunidade, ranking:renderRanking, agenda:renderAgenda,
-               materiais:renderMateriais, clubelivro:renderClubeLivro, dashboard:renderDashboard, dashboardmentoria:renderDashboardMentoria,
+               materiais:renderMateriais, clubelivro:renderClubeLivro, estudosdecaso:renderEstudosDeCaso, dashboard:renderDashboard, dashboardmentoria:renderDashboardMentoria,
                painel:renderPainel, biblioteca:renderBiblioteca,
                estudos:renderEstudos, palestras:renderPalestras, projetoacademico:renderProjetoAcademico,
                sessoes:renderSessoes, metas:renderMetas, interno:renderInterno, conteudo:renderConteudo, visaogeral:renderVisaoGeral,
@@ -13311,9 +13402,11 @@ function renderInicioCurso(s){
 }
 function renderInicio(){
   const s = getStudent(currentStudentId);
+  if(s && s.tier==='sem_acesso' && currentRole==='aluno'){ renderInicioSemAcesso(s); return; }
   if(s && s.tier==='curso' && currentRole==='aluno'){ renderInicioCurso(s); return; }
   if(s && s.tier==='clube_livro' && currentRole==='aluno'){ renderInicioClube(s); return; }
   if(needsWispform(s)){ renderWispformWizard(s); return; }
+  if(s && s.tier==='pgncc' && currentRole==='aluno'){ renderInicioPgncc(s); return; }
   const overall = overallProgress(s);
   const nextTask = s.checklist.find(t=>t.responsavel==='Mentorado' && t.status!=='Concluída');
   const nextLive = LIVE_SESSIONS.find(l=>l.type==='upcoming' && (l.studentId===s.id || (l.studentId==null && l.audience===(s.tier||'mentorado'))));
@@ -13409,6 +13502,147 @@ function renderInicioClube(s){
   document.querySelectorAll('[data-goto]').forEach(el=>el.addEventListener('click',()=>goTo(el.dataset.goto)));
   bindEssenciaBannerCarrossel();
   bindAcessoRapido();
+}
+
+/* ---- Início de quem criou conta sem um código de acesso válido (tier 'sem_acesso') ----
+   Ver handle_new_user() no banco: sem um código reconhecido, a conta não ganha nenhum tier de
+   verdade — fica só com esse aviso, convidando a falar com a equipe. Sem menu, sem conteúdo nenhum
+   (ver bloqueio total em setRole). Alguém da equipe interna resolve isso manualmente depois, trocando
+   o tier na Visão Geral (ver tierSelectHtml). */
+function renderInicioSemAcesso(s){
+  const msgZap = encodeURIComponent('Olá! Acabei de criar minha conta na plataforma, mas não tenho um código de acesso cadastrado ainda. Pode me ajudar?');
+  document.getElementById('view-inicio').innerHTML = `
+    <div class="locked-view" style="margin-top:40px">
+      <div class="locked-icon">${icon('lock')}</div>
+      <h2>Olá, ${escapeHtml(s.name.split(' ')[0])}! Sua conta ainda não tem um plano vinculado</h2>
+      <p>Não encontramos um código de acesso válido no seu cadastro, então por enquanto sua conta não tem acesso a nenhuma área da plataforma. Fale com a nossa equipe pra liberar seu acesso à Mentoria, Formação, Pós-Graduação ou Clube do Livro.</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">
+        <a class="btn-accent" href="https://wa.me/5548992118883?text=${msgZap}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:7px;color:#25d366;border-color:#25d366">${icon('whatsapp','tiny')} Falar no WhatsApp</a>
+      </div>
+    </div>
+  `;
+}
+
+/* ---- Início de quem está matriculado na Pós-Graduação NCC (tier 'pgncc') ----
+   Painel próprio (pedido da Daiane, dez/2026): nada de faturamento/palestras/"Continue assistindo" do
+   Método aqui — isso é da Mentoria e não se aplica a quem está cursando a Pós. Antes, pgncc caía sem
+   querer no Início da Mentoria (ver renderInicio); agora tem o dele. */
+function pgnccModulosStatus(s){
+  const modulos = modulosDoCurso('pgncc');
+  const concluidos = modulos.filter(m=>{
+    const aulas = COURSES.filter(c=>c.moduloId===m.id);
+    return aulas.length>0 && aulas.every(c=>(s.courseProgress[c.id]||0)===100);
+  }).length;
+  return {concluidos, total:modulos.length};
+}
+/* Próxima aula não concluída, respeitando a ordem dos módulos (ordem) e das aulas dentro de cada
+   módulo (mesma ordem usada em Aulas/openCursoModuloModal). */
+function pgnccProximaAula(s){
+  const modulos = modulosDoCurso('pgncc');
+  for(const m of modulos){
+    const aulas = COURSES.filter(c=>c.moduloId===m.id);
+    const proxima = aulas.find(c=>(s.courseProgress[c.id]||0)!==100);
+    if(proxima) return {aula:proxima, modulo:m};
+  }
+  return null;
+}
+function renderInicioPgncc(s){
+  const pgnccAulas = COURSES.filter(c=>c.cursoId==='pgncc');
+  const feitas = pgnccAulas.filter(c=>(s.courseProgress[c.id]||0)===100).length;
+  const progressoPct = pgnccAulas.length? Math.round(feitas/pgnccAulas.length*100) : 0;
+  const modulosStatus = pgnccModulosStatus(s);
+  /* Mesma regra de "visível pra esse público" já usada na Agenda ao Vivo (renderAgenda): encontros
+     coletivos com audience 'pgncc' ou 'todos', ordenados pelo mais próximo primeiro. */
+  const proximosPgncc = LIVE_SESSIONS.filter(l=>l.studentId==null && l.type==='upcoming' && (l.audience==='pgncc' || l.audience==='todos'))
+    .sort((a,b)=> a._eventDate===b._eventDate ? (a._eventHour||'').localeCompare(b._eventHour||'') : (a._eventDate<b._eventDate?-1:1));
+  const nextLive = proximosPgncc[0];
+  const continuar = pgnccProximaAula(s);
+  const ferramentas = [
+    {icone:'book', titulo:'Dialogador Científico', desc:'Suba um artigo científico e converse em português sobre o conteúdo com uma IA que responde só com base no que está escrito nele.', goto:'estudos'},
+    {icone:'biblioteca', titulo:'Biblioteca Científica', desc:'O histórico completo do NCC Science Update, com pesquisa, filtros e favoritos.', modal:'biblioteca'},
+    {icone:'newspaper', titulo:'NCC Science Update', desc:'Atualização científica contínua, com estudos recentes selecionados pela qualidade da revista publicada.', modal:'scienceupdate'},
+    {icone:'bookmark', titulo:'Meus Estudos de Caso', desc:'Em breve: descreva um caso e reúna materiais da Pós pra apoiar seu raciocínio clínico ou pedagógico.', goto:'estudosdecaso'},
+    {icone:'book', titulo:'Clube do Livro', desc:'Capítulos, encontros ao vivo e atividades de leitura.', goto:'clubelivro'},
+    {icone:'calendar', titulo:'Agenda de Aulas ao Vivo', desc:'Próximos encontros da Pós-Graduação e gravações de encontros anteriores.', goto:'agenda'},
+    {icone:'users', titulo:'Comunidade de Profissionais', desc:'Troque experiências e tire dúvidas com outros alunos da Pós-Graduação.', goto:'comunidade'},
+  ];
+  document.getElementById('view-inicio').innerHTML = `
+    <div class="hero">
+      <div>
+        <h1>Olá, ${escapeHtml(s.name.split(' ')[0])}</h1>
+        <p>Bem-vindo(a) de volta à sua área da Pós-Graduação em Neurociência do Comportamento da Criança.</p>
+      </div>
+      ${initialsAvatar(s.initials,s.color,56,s.avatarUrl)}
+    </div>
+    ${comunicadoBannerHtml()}
+    <div class="stat-row">
+      <div class="stat-card clickable" data-goto="dashboard"><div class="label">Progresso na pós</div><div class="value shared">${progressoPct}%</div></div>
+      <div class="stat-card"><div class="label">Módulos concluídos</div><div class="value" style="font-size:16px">${modulosStatus.concluidos} de ${modulosStatus.total}</div></div>
+      <div class="stat-card"><div class="label">Próxima aula ao vivo</div><div class="value accent" style="font-size:14px">${nextLive? nextLive.date+' · '+nextLive.time.split('·')[0] : '—'}</div></div>
+      <div class="stat-card"><div class="label">Aulas assistidas</div><div class="value" style="font-size:16px">${feitas} de ${pgnccAulas.length}</div></div>
+    </div>
+
+    <h2 class="section-title">${icon('film')} Continue de onde parou</h2>
+    ${continuar? `
+      <div class="topic-row">
+        <span class="topic-status"></span>
+        <div class="ti">
+          <div class="title">${escapeHtml(continuar.aula.title)}</div>
+          <div class="desc">${escapeHtml(continuar.modulo.nome)}</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap">
+          <button type="button" class="btn-mini" data-continuar-assistir="${continuar.aula.id}">${icon('play','tiny')} Assistir</button>
+          <button type="button" class="btn-outline" data-continuar-modulo="${continuar.modulo.id}" style="padding:6px 12px;font-size:12.5px">Ver módulo</button>
+        </div>
+      </div>
+    ` : `<p class="section-sub">${pgnccAulas.length? 'Você concluiu todas as aulas publicadas até agora — novos módulos chegam em breve.' : 'Em breve a equipe publica aqui os módulos da Pós-Graduação.'}</p>`}
+
+    <h2 class="section-title">Ferramentas NeuroPlat</h2>
+    <div class="quick-access-grid">
+      ${ferramentas.map(f=>`
+        <button type="button" class="novidades-cta" ${f.goto? `data-ferramenta-goto="${f.goto}"` : `data-ferramenta-modal="${f.modal}"`}>
+          <div class="nc-icon-svg">${icon(f.icone)}</div>
+          <div class="nc-title">${escapeHtml(f.titulo)}</div>
+          <div class="nc-desc">${escapeHtml(f.desc)}</div>
+        </button>
+      `).join('')}
+    </div>
+
+    <h2 class="section-title">${icon('users')} Últimos na Comunidade de Profissionais</h2>
+    <div>${COMMUNITY_POSTS.filter(p=>!p.courseId && p.audience===getViewingTier()).slice(0,2).map(p=>postHtml(p,true,true)).join('') || '<p class="section-sub">Nenhuma interação na comunidade ainda.</p>'}</div>
+  `;
+  document.querySelectorAll('[data-goto]').forEach(el=>el.addEventListener('click',()=>goTo(el.dataset.goto)));
+  const assistirBtn = document.querySelector('[data-continuar-assistir]');
+  if(assistirBtn) assistirBtn.addEventListener('click', ()=>openCourseModal(assistirBtn.dataset.continuarAssistir));
+  const verModuloBtn = document.querySelector('[data-continuar-modulo]');
+  if(verModuloBtn) verModuloBtn.addEventListener('click', ()=>openCursoModuloModal(verModuloBtn.dataset.continuarModulo));
+  document.querySelectorAll('[data-ferramenta-goto]').forEach(btn=>btn.addEventListener('click',()=>goTo(btn.dataset.ferramentaGoto)));
+  document.querySelectorAll('[data-ferramenta-modal]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      if(btn.dataset.ferramentaModal==='biblioteca') abrirBibliotecaScienceUpdate();
+      else if(btn.dataset.ferramentaModal==='scienceupdate') openEstudosDiaMural();
+    });
+  });
+  bindOpenCourseTags(document.getElementById('view-inicio'));
+}
+
+/* ---- Meus Estudos de Caso (Pós-Graduação): área em desenvolvimento — pedido da Daiane (dez/2026).
+   Por enquanto, só o aviso "em desenvolvimento" com links pros recursos que já existem hoje
+   (Dialogador Científico e Comunidade de Profissionais) — nenhuma funcionalidade simulada. */
+function renderEstudosDeCaso(){
+  document.getElementById('view-estudosdecaso').innerHTML = `
+    <div class="locked-view">
+      <div class="locked-icon">${icon('bookmark')}</div>
+      <h2>Meus Estudos de Caso — em desenvolvimento</h2>
+      <p>Esta área está sendo construída: em breve você vai poder descrever um caso e a plataforma vai reunir materiais da Pós-Graduação pra apoiar seu raciocínio clínico ou pedagógico.</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">
+        <button class="btn-accent" id="estudosdecaso-ir-dialogador">${icon('book','tiny')} Abrir Dialogador Científico</button>
+        <button class="btn-outline" id="estudosdecaso-ir-comunidade">${icon('users','tiny')} Abrir Comunidade de Profissionais</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('estudosdecaso-ir-dialogador').addEventListener('click', ()=>goTo('estudos'));
+  document.getElementById('estudosdecaso-ir-comunidade').addEventListener('click', ()=>goTo('comunidade'));
 }
 
 /* ---- Formulário "Diagnóstico Inicial" — renderizado no lugar do Início até o aluno enviar ---- */
@@ -21334,6 +21568,7 @@ function tierSelectHtml(s){
   const atual = s.tier==='curso' ? (s.bonus ? 'curso_bonus' : 'curso') : (s.tier || 'mentorado');
   const extra = s.extraPrograms || [];
   return `<select class="ps-input" style="padding:6px 8px;font-size:12px" data-tier-select="${s.id}">
+    ${atual==='sem_acesso'? `<option value="sem_acesso" selected>Sem acesso (sem código válido)</option>` : ''}
     <option value="mentorado" ${atual==='mentorado'?'selected':''}>Mentorado</option>
     <option value="formacao" ${atual==='formacao'?'selected':''}>Aluno Formação</option>
     <option value="pgncc" ${atual==='pgncc'?'selected':''}>Aluno PGNCC</option>

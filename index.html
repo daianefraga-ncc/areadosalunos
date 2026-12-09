@@ -10005,7 +10005,10 @@ function renderLogin(){
       errEl.textContent = 'Código de acesso inválido ou já utilizado. Confira com a equipe interna.';
       errEl.style.display='block'; return;
     }
-    const { data, error } = await sb.auth.signUp({ email, password: senha, options:{ data:{ name: nome, initials } } });
+    /* O código vai junto com o cadastro (access_code): o banco (handle_new_user) confere e aplica na hora
+       em que a conta é criada — assim o acesso certo fica garantido mesmo que a pessoa confirme o e-mail
+       e entre por outro navegador/celular. O setPendingAccessCode abaixo continua só como reserva. */
+    const { data, error } = await sb.auth.signUp({ email, password: senha, options:{ data:{ name: nome, initials, access_code: codigo } } });
     btn.disabled = false; btn.textContent = 'Criar conta';
     if(error){
       errEl.textContent = /already/i.test(error.message||'') ? 'Este e-mail já está cadastrado.' : 'Não foi possível criar a conta.';

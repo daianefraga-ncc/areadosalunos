@@ -543,6 +543,11 @@
   .novidade-detail .novidade-data{margin-bottom:0;}
   .novidade-detail h3{margin:2px 0 0;}
   .novidade-detail .novidade-fonte{margin-top:6px;}
+  /* Caixa curta explicando o desenho do estudo (ver TIPO_ESTUDO_DEFINICOES), logo abaixo da linha de
+     metadados (periódico · tipo de estudo · data) na ficha completa — só aparece quando o tipo tem
+     definição cadastrada. */
+  .estudo-tipo-def{font-size:12.5px;color:var(--text-dim);background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;margin:6px 0 0;line-height:1.5;}
+  .estudo-tipo-def strong{color:var(--accent-2);}
   /* Texto completo da notícia (modo leitura): fundo mais claro que o resto do card, letra mais
      forte e mais espaço entre linhas, pra ficar fácil de ler um texto longo. */
   .novidade-detail .novidade-texto{font-size:14.5px;font-weight:500;color:var(--read-text);background:var(--read-bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px 18px;margin-top:14px;line-height:1.9;white-space:pre-wrap;}
@@ -11216,12 +11221,27 @@ const TIPO_ESTUDO_LABELS = {
   revisao: 'Artigo de revisão',
   revisao_sistematica: 'Revisão sistemática',
   revisao_narrativa: 'Revisão narrativa',
+  revisao_escopo: 'Revisão de escopo',
   meta_analise: 'Meta-análise',
   estudo_longitudinal: 'Estudo longitudinal',
   estudo_coorte: 'Estudo de coorte',
   ensaio_clinico: 'Ensaio clínico',
 };
 function estudoDiaTipoLabel(n){ return TIPO_ESTUDO_LABELS[n.tipo] || 'Estudo original'; }
+// Explicação curta do desenho de estudo, pra quem não é da área entender o que o "tipo de estudo" da
+// ficha significa — texto fornecido pela Daiane, só pros 4 tipos abaixo (os demais tipos não têm
+// definição própria ainda, então a caixa simplesmente não aparece nesses casos).
+const TIPO_ESTUDO_DEFINICOES = {
+  revisao_sistematica: 'Reúne, avalia criticamente e sintetiza estudos científicos sobre uma questão específica, seguindo critérios metodológicos predefinidos.',
+  meta_analise: 'Integra estatisticamente os resultados de diferentes estudos para estimar a magnitude de um efeito.',
+  estudo_longitudinal: 'Acompanha os mesmos participantes ao longo do tempo, permitindo investigar mudanças e trajetórias de desenvolvimento.',
+  revisao_escopo: 'Mapeia as evidências disponíveis, identificando os principais conceitos, abordagens metodológicas e lacunas do conhecimento científico.',
+};
+function estudoDiaTipoDefinicaoHtml(n){
+  const def = TIPO_ESTUDO_DEFINICOES[n.tipo];
+  if(!def) return '';
+  return `<p class="estudo-tipo-def"><strong>${estudoDiaTipoLabel(n)}</strong> — ${escapeHtml(def)}</p>`;
+}
 function estudoDiaMetaHtml(n){
   const partes = [escapeHtml(n.periodico), estudoDiaTipoLabel(n)];
   if(n.dataPublicacao) partes.push(new Date(n.dataPublicacao+'T00:00:00').toLocaleDateString('pt-BR'));
@@ -11385,6 +11405,7 @@ function estudoDiaDetailHtml(n){
   return `
     <div class="novidade-detail">
       <div class="novidade-data">${estudoDiaMetaHtml(n)}</div>
+      ${estudoDiaTipoDefinicaoHtml(n)}
       <h3>${escapeHtml(n.tituloPt)}</h3>
       ${estudoDiaTematicaHtml(n)}
       <div class="novidade-fonte">Título original: ${escapeHtml(n.tituloOriginal)}${n.autores? ' — '+escapeHtml(n.autores) : ''}${n.populacaoInvestigada? '<br>População investigada: '+escapeHtml(n.populacaoInvestigada) : ''}</div>
@@ -13740,7 +13761,7 @@ function renderInicioPgncc(s){
   const continuar = pgnccProximaAula(s);
   const ferramentas = [
     {icone:'book', titulo:'Dialogador Científico', desc:'Suba um artigo científico e converse em português sobre o conteúdo com uma IA que responde só com base no que está escrito nele.', goto:'estudos'},
-    {icone:'biblioteca', titulo:'Biblioteca Científica', desc:'O histórico completo do NCC Science Update, com pesquisa, filtros e favoritos.', modal:'biblioteca'},
+    {icone:'biblioteca', titulo:'Biblioteca Científica', desc:'Acervo de artigos científicos organizado por módulo, com busca, classificação por tipo de estudo e favoritos.', modal:'biblioteca'},
     {icone:'newspaper', titulo:'NCC Science Update', desc:'Atualização científica contínua, com estudos recentes selecionados pela qualidade da revista publicada.', modal:'scienceupdate'},
     {icone:'bookmark', titulo:'Meus Estudos de Caso', desc:'Em breve: descreva um caso e reúna materiais da Pós pra apoiar seu raciocínio clínico ou pedagógico.', goto:'estudosdecaso'},
     {icone:'book', titulo:'Clube do Livro', desc:'Capítulos, encontros ao vivo e atividades de leitura.', goto:'clubelivro'},

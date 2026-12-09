@@ -11494,20 +11494,37 @@ function openEstudosDiaMural(){
     btn.addEventListener('click',()=>abrirEstudoDetalhe(btn.dataset.openEstudoDia, 'Voltar aos estudos', openEstudosDiaMural));
   });
 }
-/* Biblioteca Científica (reformulada a pedido da Daiane): filtro por módulo real do curso
-   (modulosDoCurso('pgncc'), a mesma lista que aparece em Aulas), já que cada artigo pode ser
-   relacionado a um módulo (ver moduloId e a tela de cadastro manual, openNoticiaCientificaModal).
-   São 15 módulos com nomes reais (frases longas da ementa) — chips (mesmo em carrossel horizontal)
-   ficaram poluídos visualmente porque cabiam só 1-2 por vez; um menu suspenso resolve isso sem
-   limitar a lista (todos os módulos continuam filtráveis, só que num <select> em vez de uma fileira
-   de botões). Cartões em grade (2 colunas) com título, estrela/favorito e um resumo curto — clicar
-   abre a ficha completa de sempre (abrirEstudoDetalhe). */
-let bibliotecaModuloAtivo = ''; // '' = "Todos os módulos"; persiste só durante esta abertura da biblioteca
+/* Biblioteca Científica (reformulada a pedido da Daiane, 2ª reformulação): a tela principal deixou de
+   ser uma lista de cards de artigo (que são, no fundo, os mesmos estudos do NCC Science Update — por
+   isso a Daiane sentiu que a Biblioteca "era" o Science Update) e virou uma grade de classificação por
+   tipo de estudo (revisão sistemática, meta-análise, estudo longitudinal, revisão de escopo — ver
+   TIPO_ESTUDO_DEFINICOES), no mesmo formato do mockup que ela mandou: cartão com título do tipo,
+   estrela de favorito e a definição curta embaixo. Só aparecem tipos com definição cadastrada (pra não
+   inventar texto). Clicar num cartão de tipo abre a lista real de artigos daquele tipo — aí sim com
+   busca, filtro por módulo (modulosDoCurso('pgncc')) e favoritos, igual a versão anterior. */
+let bibliotecaTipoAtivo = null; // null = tela de classificação; um código de tipo = dentro da lista daquele tipo
+let bibliotecaModuloAtivo = ''; // '' = "Todos os módulos"; só usado dentro da lista de um tipo
+let MEUS_TIPOS_FAVORITOS = new Set(); // favoritar uma categoria (não um artigo) — só nesta sessão, não persiste no banco
 function bibliotecaModuloOpcoesHtml(){
   const modulos = modulosDoCurso('pgncc');
   const opcoes = [`<option value="">Todos os módulos</option>`]
     .concat(modulos.map(m=>`<option value="${m.id}" ${bibliotecaModuloAtivo===m.id?'selected':''}>${escapeHtml(m.nome)}</option>`));
   return opcoes.join('');
+}
+function tipoEstudoCardHtml(tipoCode){
+  const fav = MEUS_TIPOS_FAVORITOS.has(tipoCode);
+  const label = TIPO_ESTUDO_LABELS[tipoCode] || tipoCode;
+  const def = TIPO_ESTUDO_DEFINICOES[tipoCode] || '';
+  const qtd = ESTUDOS_CIENTIFICOS.filter(n=>n.ativo && n.tipo===tipoCode).length;
+  return `
+    <div class="biblio-card" data-open-tipo="${tipoCode}" tabindex="0" role="button">
+      <div class="biblio-card-top">
+        <strong class="biblio-card-title">${escapeHtml(label)}</strong>
+        <button type="button" class="biblio-card-fav${fav?' ativo':''}" data-fav-tipo="${tipoCode}" title="${fav?'Remover dos favoritos':'Favoritar'}">${fav? fillIcon('star','tiny') : icon('star','tiny')}</button>
+      </div>
+      ${def? `<p class="biblio-card-resumo">${escapeHtml(def)}</p>` : ''}
+      <p class="section-sub" style="margin:8px 0 0;font-size:11.5px">${qtd? `${qtd} estudo${qtd===1?'':'s'} na biblioteca` : 'Nenhum estudo cadastrado ainda'}</p>
+    </div>`;
 }
 function estudoBibliotecaCardHtml(n){
   const fav = MEUS_FAVORITOS_ESTUDOS.has(n.id);
@@ -11522,14 +11539,15 @@ function estudoBibliotecaCardHtml(n){
       ${resumoCurto? `<p class="biblio-card-resumo">${escapeHtml(resumoCurto)}</p>` : ''}
     </div>`;
 }
-/* Biblioteca completa do NCC Science Update: pesquisa por texto, filtro por módulo (menu suspenso) e
-   um filtro "só favoritos" — histórico inteiro, não só os 3 mais recentes. A lista é refiltrada só
+/* Lista de artigos de UM tipo de estudo: pesquisa por texto, filtro por módulo (menu suspenso) e um
+   filtro "só favoritos" — histórico inteiro, não só os 3 mais recentes. A lista é refiltrada só
    trocando o conteúdo de #biblioteca-science-lista (sem redesenhar a busca/favoritos/select), pra não
    perder o foco/cursor de quem está digitando. */
 function bibliotecaScienceFiltrar(){
   const busca = (document.getElementById('biblioteca-science-busca')?.value || '').trim().toLowerCase();
   const soFav = !!document.getElementById('biblioteca-science-fav')?.checked;
   let lista = ESTUDOS_CIENTIFICOS.filter(n=>n.ativo);
+  if(bibliotecaTipoAtivo) lista = lista.filter(n=>n.tipo===bibliotecaTipoAtivo);
   if(bibliotecaModuloAtivo) lista = lista.filter(n=>n.moduloId===bibliotecaModuloAtivo);
   if(soFav) lista = lista.filter(n=>MEUS_FAVORITOS_ESTUDOS.has(n.id));
   if(busca) lista = lista.filter(n=>
@@ -11542,7 +11560,7 @@ function bibliotecaScienceFiltrar(){
   if(!listaEl) return;
   listaEl.innerHTML = lista.map(estudoBibliotecaCardHtml).join('') || `<p class="section-sub">Nenhum estudo encontrado com esses filtros.</p>`;
   listaEl.querySelectorAll('[data-open-estudo-dia]').forEach(card=>{
-    card.addEventListener('click',()=>abrirEstudoDetalhe(card.dataset.openEstudoDia, 'Voltar à biblioteca', abrirBibliotecaScienceUpdate));
+    card.addEventListener('click',()=>abrirEstudoDetalhe(card.dataset.openEstudoDia, 'Voltar à biblioteca', ()=>abrirBibliotecaTipoLista(bibliotecaTipoAtivo)));
     card.addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); card.click(); } });
   });
   listaEl.querySelectorAll('[data-fav-estudo-dia-card]').forEach(btn=>{
@@ -11556,14 +11574,51 @@ function bibliotecaScienceFiltrar(){
     });
   });
 }
+// Tela principal da Biblioteca Científica: grade de classificação por tipo de estudo (ver comentário
+// acima). Não lista artigos diretamente — isso fica na tela de dentro de cada tipo (abrirBibliotecaTipoLista).
 function abrirBibliotecaScienceUpdate(){
-  bibliotecaModuloAtivo = '';
+  bibliotecaTipoAtivo = null;
+  const tipos = Object.keys(TIPO_ESTUDO_DEFINICOES);
   document.getElementById('modal').innerHTML = `
     <div class="modal-body form-modal">
       <button class="modal-close" id="modal-close" style="position:static;float:right">${icon('x')}</button>
       <div class="back-row"><button type="button" class="back-btn" id="biblioteca-back">${icon('back')} Voltar</button></div>
       <h3>Biblioteca Científica</h3>
-      <p class="desc">Acervo de artigos científicos organizado por módulo, com busca e recurso de favoritos para você montar a sua própria biblioteca de referência ao longo da Pós.</p>
+      <p class="desc">Acervo de artigos científicos organizado por classificação — escolha um tipo de estudo pra ver os artigos daquele desenho de pesquisa, com busca, filtro por módulo e favoritos.</p>
+      <div class="biblio-card-grid">${tipos.map(tipoEstudoCardHtml).join('') || `<p class="section-sub">Nenhuma classificação cadastrada ainda.</p>`}</div>
+      <div class="modal-actions"><button class="btn-outline" id="modal-close-2">Fechar</button></div>
+    </div>
+  `;
+  document.getElementById('modal-backdrop').classList.add('open');
+  document.getElementById('modal-close').addEventListener('click',closeModal);
+  document.getElementById('modal-close-2').addEventListener('click',closeModal);
+  document.getElementById('biblioteca-back').addEventListener('click',openEstudosDiaMural);
+  document.querySelectorAll('[data-open-tipo]').forEach(card=>{
+    card.addEventListener('click',()=>abrirBibliotecaTipoLista(card.dataset.openTipo));
+    card.addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); card.click(); } });
+  });
+  document.querySelectorAll('[data-fav-tipo]').forEach(btn=>{
+    btn.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      const t = btn.dataset.favTipo;
+      if(MEUS_TIPOS_FAVORITOS.has(t)) MEUS_TIPOS_FAVORITOS.delete(t); else MEUS_TIPOS_FAVORITOS.add(t);
+      abrirBibliotecaScienceUpdate();
+    });
+  });
+}
+// Lista de artigos de um tipo específico (aberta a partir de um cartão de classificação) — busca,
+// filtro por módulo e favoritos, igual a versão anterior da Biblioteca, só que já pré-filtrada pelo tipo.
+function abrirBibliotecaTipoLista(tipoCode){
+  bibliotecaTipoAtivo = tipoCode;
+  bibliotecaModuloAtivo = '';
+  const label = TIPO_ESTUDO_LABELS[tipoCode] || tipoCode;
+  const def = TIPO_ESTUDO_DEFINICOES[tipoCode] || '';
+  document.getElementById('modal').innerHTML = `
+    <div class="modal-body form-modal">
+      <button class="modal-close" id="modal-close" style="position:static;float:right">${icon('x')}</button>
+      <div class="back-row"><button type="button" class="back-btn" id="biblioteca-back">${icon('back')} Voltar</button></div>
+      <h3>${escapeHtml(label)}</h3>
+      ${def? `<p class="desc">${escapeHtml(def)}</p>` : ''}
       <div class="biblio-search-wrap">
         ${icon('search')}
         <input type="text" class="biblio-search-input" id="biblioteca-science-busca" placeholder="Pesquisar por título, autor ou periódico...">
@@ -11579,7 +11634,7 @@ function abrirBibliotecaScienceUpdate(){
   document.getElementById('modal-backdrop').classList.add('open');
   document.getElementById('modal-close').addEventListener('click',closeModal);
   document.getElementById('modal-close-2').addEventListener('click',closeModal);
-  document.getElementById('biblioteca-back').addEventListener('click',openEstudosDiaMural);
+  document.getElementById('biblioteca-back').addEventListener('click',abrirBibliotecaScienceUpdate);
   document.getElementById('biblioteca-science-busca').addEventListener('input',bibliotecaScienceFiltrar);
   document.getElementById('biblioteca-science-fav').addEventListener('change',bibliotecaScienceFiltrar);
   document.getElementById('biblioteca-science-modulo').addEventListener('change',(e)=>{

@@ -504,10 +504,16 @@
   .biblioteca-filtros{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px;}
   .biblioteca-filtros input[type="text"]{flex:1 1 220px;}
   .biblioteca-filtros select{flex:0 1 180px;}
-  .biblioteca-filtros .chk-favoritos{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-dim);flex:0 0 auto;padding:0 4px;}
+  .chk-favoritos{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-dim);cursor:pointer;}
+  .biblioteca-filtros .chk-favoritos{flex:0 0 auto;padding:0 4px;}
   /* Chips de módulo (filtro por tópico) + grade de cartões da Biblioteca Científica reformulada —
      um chip por módulo real do curso (ver modulosDoCurso('pgncc')), não mais um <select>. */
   .biblio-chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px;}
+  .biblio-search-wrap{position:relative;margin-bottom:14px;}
+  .biblio-search-wrap .icon{position:absolute;left:15px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--text-mute);pointer-events:none;}
+  .biblio-search-input{width:100%;background:var(--bg-card);border:1px solid var(--border);border-radius:999px;color:var(--text);padding:11px 16px 11px 42px;font-size:13.5px;font-family:inherit;}
+  .biblio-search-input::placeholder{color:var(--text-mute);}
+  .biblio-search-input:focus{outline:none;border-color:var(--accent);}
   .biblio-chip{font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-dim);cursor:pointer;transition:background .15s,border-color .15s,color .15s;flex-shrink:0;white-space:nowrap;}
   .biblio-chip:hover{border-color:var(--accent);}
   .biblio-chip.ativo{background:var(--accent);border-color:var(--accent);color:#fff;}
@@ -2203,6 +2209,8 @@ const ICONS = {
   filter:'<path d="M4 5h16l-6 7.5V19l-4 2v-8.5z"/>',
   kanban:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M9 4v17M15 4v10"/>',
   link2:'<path d="M9 15l6-6"/><path d="M13 5.5l1.5-1.5a3.5 3.5 0 0 1 5 5L18 10.5"/><path d="M11 18.5L9.5 20a3.5 3.5 0 0 1-5-5L6 13.5"/>',
+  star:'<path d="M12 2.5l3.09 6.26L22 9.77l-5 4.87L18.18 21.5 12 17.77 5.82 21.5 7 14.64 2 9.77l6.91-1.01z"/>',
+  search:'<circle cx="11" cy="11" r="7.2"/><path d="M21 21l-4.6-4.6"/>',
 };
 function icon(name,cls){return `<svg class="icon ${cls||''}" viewBox="0 0 24 24">${ICONS[name]}</svg>`;}
 function fillIcon(name,cls){return `<svg class="icon ${cls||''}" viewBox="0 0 24 24" fill="currentColor" stroke="none">${ICONS[name]}</svg>`;}
@@ -11488,7 +11496,7 @@ function estudoBibliotecaCardHtml(n){
     <div class="biblio-card" data-open-estudo-dia="${n.id}" tabindex="0" role="button">
       <div class="biblio-card-top">
         <strong class="biblio-card-title">${escapeHtml(n.tituloPt)}</strong>
-        <button type="button" class="biblio-card-fav${fav?' ativo':''}" data-fav-estudo-dia-card="${n.id}" title="${fav?'Remover dos favoritos':'Favoritar'}">${icon('bookmark','tiny')}</button>
+        <button type="button" class="biblio-card-fav${fav?' ativo':''}" data-fav-estudo-dia-card="${n.id}" title="${fav?'Remover dos favoritos':'Favoritar'}">${fav? fillIcon('star','tiny') : icon('star','tiny')}</button>
       </div>
       ${resumoCurto? `<p class="biblio-card-resumo">${escapeHtml(resumoCurto)}</p>` : ''}
     </div>`;
@@ -11536,13 +11544,16 @@ function abrirBibliotecaScienceUpdate(){
       <div class="back-row"><button type="button" class="back-btn" id="biblioteca-back">${icon('back')} Voltar</button></div>
       <h3>Biblioteca Científica</h3>
       <p class="desc">Acervo de artigos científicos organizado por módulo, com busca e recurso de favoritos para você montar a sua própria biblioteca de referência ao longo da Pós.</p>
-      <input type="text" class="ps-input" id="biblioteca-science-busca" placeholder="Pesquisar por título, autor ou periódico..." style="margin-bottom:10px">
+      <div class="biblio-search-wrap">
+        ${icon('search')}
+        <input type="text" class="biblio-search-input" id="biblioteca-science-busca" placeholder="Pesquisar por título, autor ou periódico...">
+      </div>
       <div class="row-scroll-wrap">
         <button type="button" class="row-scroll-btn left is-hidden" aria-label="Rolar para a esquerda">${icon('back')}</button>
         <div class="row-scroll" id="biblioteca-science-chips">${bibliotecaModuloChipsHtml()}</div>
         <button type="button" class="row-scroll-btn right is-hidden" aria-label="Rolar para a direita">${icon('back')}</button>
       </div>
-      <label class="chk-favoritos" style="margin:10px 0 2px"><input type="checkbox" id="biblioteca-science-fav"> ${icon('bookmark','tiny')} Só favoritos</label>
+      <label class="chk-favoritos" style="margin:10px 0 2px"><input type="checkbox" id="biblioteca-science-fav"> ${icon('star','tiny')} Só favoritos</label>
       <div class="biblio-card-grid" id="biblioteca-science-lista"></div>
       <div class="modal-actions"><button class="btn-outline" id="modal-close-2">Fechar</button></div>
     </div>

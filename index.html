@@ -505,6 +505,22 @@
   .biblioteca-filtros input[type="text"]{flex:1 1 220px;}
   .biblioteca-filtros select{flex:0 1 180px;}
   .biblioteca-filtros .chk-favoritos{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-dim);flex:0 0 auto;padding:0 4px;}
+  /* Chips de módulo (filtro por tópico) + grade de cartões da Biblioteca Científica reformulada —
+     um chip por módulo real do curso (ver modulosDoCurso('pgncc')), não mais um <select>. */
+  .biblio-chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px;}
+  .biblio-chip{font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-dim);cursor:pointer;transition:background .15s,border-color .15s,color .15s;}
+  .biblio-chip:hover{border-color:var(--accent);}
+  .biblio-chip.ativo{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .biblio-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;}
+  @media (max-width:640px){ .biblio-card-grid{grid-template-columns:1fr;} }
+  .biblio-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .15s;text-align:left;}
+  .biblio-card:hover{border-color:var(--accent);transform:translateY(-2px);}
+  .biblio-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+  .biblio-card-title{font-size:14px;line-height:1.35;color:var(--text);}
+  .biblio-card-fav{flex-shrink:0;width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--bg-elev);display:flex;align-items:center;justify-content:center;color:var(--text-mute);}
+  .biblio-card-fav.ativo{background:rgba(217,165,60,.15);border-color:#d9a53c;color:#a9741f;}
+  .biblio-card-tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+  .biblio-card-resumo{font-size:12.5px;color:var(--text-dim);line-height:1.5;margin:0;}
   /* Painel "Transforme ciência em conteúdo". */
   .gerador-form{display:flex;flex-direction:column;gap:10px;margin-top:6px;}
   .gerador-resultado{white-space:pre-wrap;background:var(--bg-elev);border-radius:var(--radius-sm);padding:14px;font-size:13px;line-height:1.55;margin-top:10px;max-height:360px;overflow:auto;}
@@ -8741,6 +8757,7 @@ async function bootstrapData(){
     abstractOriginal:n.abstract_original||'', resumoPratico:n.resumo_pratico, ativo:!!n.ativo,
     publicoAlvo:n.publico_alvo||[], publicadoEm:n.publicado_em, createdAt:n.created_at,
     areaTematica:n.area_tematica||'', faixaEtaria:n.faixa_etaria||'', tempoLeituraMin:n.tempo_leitura_min||null,
+    moduloId:n.modulo_id||'',
     oQueFoiInvestigado:n.o_que_foi_investigado||'', qualNovidade:n.qual_novidade||'',
     oQueAconteceCerebro:n.o_que_acontece_cerebro||'', oQueMudaPratica:n.o_que_muda_pratica||'',
     limitacoesCuidados:n.limitacoes_cuidados||'',
@@ -9327,6 +9344,109 @@ function syncEstudoDiaDelete(id){
 function syncEstudoFavoritoToggle(noticiaId, favoritado){
   if(favoritado) syncNow(sb.from('noticias_favoritos').upsert({student_id:currentUser.id, noticia_id:noticiaId}, {onConflict:'student_id,noticia_id'}));
   else syncNow(sb.from('noticias_favoritos').delete().eq('student_id',currentUser.id).eq('noticia_id',noticiaId));
+}
+/* ---- Cadastro manual de artigo na Biblioteca Científica (Conteúdo → NCC Science Update) ----
+   Único jeito de a equipe inserir um artigo real conhecido, sem depender da geração automática por
+   IA — todos os campos são digitados pela própria equipe, nunca inventados. id=null cria um artigo
+   novo; id de um artigo existente abre pra edição (serve também pra só relacionar um módulo a um
+   artigo que a IA já gerou). */
+function openNoticiaCientificaModal(id){
+  const n = id ? ESTUDOS_CIENTIFICOS.find(x=>x.id===id) : null;
+  const modulos = modulosDoCurso('pgncc');
+  const opcoesModulo = modulos.map(m=>`<option value="${m.id}" ${n && n.moduloId===m.id?'selected':''}>${escapeHtml(m.nome)}</option>`).join('');
+  const opcoesTipo = Object.entries(TIPO_ESTUDO_LABELS).map(([v,l])=>`<option value="${v}" ${(n? n.tipo : 'original')===v?'selected':''}>${l}</option>`).join('');
+  const opcoesFaixa = Object.entries(FAIXA_ETARIA_LABELS).map(([v,l])=>`<option value="${v}" ${n && n.faixaEtaria===v?'selected':''}>${l}</option>`).join('');
+  document.getElementById('modal').innerHTML = `
+    <div class="modal-body form-modal">
+      <button class="modal-close" id="modal-close" style="position:static;float:right">${icon('x')}</button>
+      <h3>${n? 'Editar artigo' : 'Cadastrar artigo'}</h3>
+      <p class="desc">Preencha só com dados reais do artigo — nada aqui é gerado por IA. O módulo escolhido é o que decide em qual chip esse artigo aparece pro aluno na Biblioteca Científica.</p>
+      <div class="ps-section" style="display:flex;flex-direction:column;gap:10px">
+        <div class="field full"><label>Título original</label><input class="ps-input" type="text" id="nc-titulo-original" value="${escapeAttr(n?n.tituloOriginal:'')}" placeholder="Título no idioma original do artigo"></div>
+        <div class="field full"><label>Título em português</label><input class="ps-input" type="text" id="nc-titulo-pt" value="${escapeAttr(n?n.tituloPt:'')}" placeholder="Tradução do título"></div>
+        <div class="field"><label>Periódico</label><input class="ps-input" type="text" id="nc-periodico" value="${escapeAttr(n?n.periodico:'')}" placeholder="Ex.: JAMA Pediatrics"></div>
+        <div class="field"><label>Tipo de estudo</label><select class="ps-input" id="nc-tipo">${opcoesTipo}</select></div>
+        <div class="field"><label>Autores (opcional)</label><input class="ps-input" type="text" id="nc-autores" value="${escapeAttr(n?n.autores:'')}" placeholder="Sobrenome et al."></div>
+        <div class="field"><label>Data de publicação (opcional)</label><input class="ps-input" type="date" id="nc-data-publicacao" value="${n && n.dataPublicacao? String(n.dataPublicacao).slice(0,10) : ''}"></div>
+        <div class="field"><label>DOI (opcional)</label><input class="ps-input" type="text" id="nc-doi" value="${escapeAttr(n?n.doi:'')}" placeholder="10.xxxx/..."></div>
+        <div class="field full"><label>Link</label><input class="ps-input" type="text" id="nc-link" value="${escapeAttr(n?n.link:'')}" placeholder="https://..."></div>
+        <div class="field"><label>Módulo relacionado (opcional)</label><select class="ps-input" id="nc-modulo"><option value="">Nenhum</option>${opcoesModulo}</select></div>
+        <div class="field"><label>Faixa etária (opcional)</label><select class="ps-input" id="nc-faixa"><option value="">Não informar</option>${opcoesFaixa}</select></div>
+        <div class="field full"><label>Resumo prático</label><textarea class="ps-input" id="nc-resumo" placeholder="O que esse artigo mostra, em linguagem acessível...">${escapeHtml(n?n.resumoPratico:'')}</textarea></div>
+        <div class="field full"><label style="display:flex;align-items:center;gap:6px;font-weight:600"><input type="checkbox" id="nc-texto-completo" ${n && n.textoCompletoDisponivel?'checked':''}> Texto completo disponível (acesso aberto)</label></div>
+        <div class="field full"><label style="display:flex;align-items:center;gap:6px;font-weight:600"><input type="checkbox" id="nc-ativo" ${!n || n.ativo?'checked':''}> Publicado (visível pros alunos)</label></div>
+      </div>
+      <div class="field-error" id="nc-erro" style="display:none"></div>
+      <div class="modal-actions">
+        <button class="btn-accent" id="nc-salvar">${icon('check','tiny')} Salvar</button>
+        <button class="btn-outline" id="nc-cancelar">Cancelar</button>
+      </div>
+    </div>`;
+  document.getElementById('modal-backdrop').classList.add('open');
+  document.getElementById('modal-close').addEventListener('click',closeModal);
+  document.getElementById('nc-cancelar').addEventListener('click',closeModal);
+  document.getElementById('nc-salvar').addEventListener('click', async ()=>{
+    const erroEl = document.getElementById('nc-erro');
+    erroEl.style.display = 'none';
+    const tituloOriginal = document.getElementById('nc-titulo-original').value.trim();
+    const tituloPt = document.getElementById('nc-titulo-pt').value.trim();
+    const periodico = document.getElementById('nc-periodico').value.trim();
+    const link = document.getElementById('nc-link').value.trim();
+    const resumoPratico = document.getElementById('nc-resumo').value.trim();
+    if(!tituloOriginal || !tituloPt || !periodico || !link || !resumoPratico){
+      erroEl.textContent = 'Preencha título original, título em português, periódico, link e resumo prático.';
+      erroEl.style.display = 'block';
+      return;
+    }
+    const fields = {
+      titulo_original: tituloOriginal,
+      titulo_pt: tituloPt,
+      periodico,
+      tipo: document.getElementById('nc-tipo').value,
+      autores: document.getElementById('nc-autores').value.trim() || null,
+      data_publicacao: document.getElementById('nc-data-publicacao').value || null,
+      doi: document.getElementById('nc-doi').value.trim() || null,
+      link,
+      modulo_id: document.getElementById('nc-modulo').value || null,
+      faixa_etaria: document.getElementById('nc-faixa').value || null,
+      resumo_pratico: resumoPratico,
+      texto_completo_disponivel: document.getElementById('nc-texto-completo').checked,
+      ativo: document.getElementById('nc-ativo').checked,
+    };
+    const btn = document.getElementById('nc-salvar'); btn.disabled = true;
+    try{
+      if(n){
+        const { error } = await sb.from('noticias_cientificas').update(fields).eq('id', n.id);
+        if(error) throw error;
+        Object.assign(n, {
+          tituloOriginal, tituloPt, periodico, tipo:fields.tipo, autores:fields.autores||'',
+          dataPublicacao:fields.data_publicacao, doi:fields.doi||'', link, moduloId:fields.modulo_id||'',
+          faixaEtaria:fields.faixa_etaria||'', resumoPratico, textoCompletoDisponivel:fields.texto_completo_disponivel,
+          ativo:fields.ativo,
+        });
+      }else{
+        const { data, error } = await sb.from('noticias_cientificas').insert(fields).select().single();
+        if(error) throw error;
+        ESTUDOS_CIENTIFICOS.push({
+          id:data.id, pmid:data.pmid||null, tituloOriginal, tituloPt, periodico, tipo:fields.tipo,
+          autores:fields.autores||'', dataPublicacao:fields.data_publicacao, doi:fields.doi||'', link:data.link,
+          abstractOriginal:'', resumoPratico, ativo:fields.ativo, publicoAlvo:[], publicadoEm:data.publicado_em,
+          createdAt:data.created_at, areaTematica:'', faixaEtaria:fields.faixa_etaria||'', tempoLeituraMin:null,
+          moduloId:fields.modulo_id||'', oQueFoiInvestigado:'', qualNovidade:'', oQueAconteceCerebro:'',
+          oQueMudaPratica:'', limitacoesCuidados:'', populacaoInvestigada:'', oQueMotivou:'', comoFoiConduzido:'',
+          oQueDescobriram:'', comoInterpretar:'', conhecimentoCompartilhar:'',
+          textoCompletoDisponivel:fields.texto_completo_disponivel,
+        });
+      }
+      closeModal();
+      renderConteudo();
+    }catch(e){
+      console.error('salvar noticia cientifica', e);
+      erroEl.textContent = 'Não foi possível salvar agora. Confira os dados e tente de novo.';
+      erroEl.style.display = 'block';
+      btn.disabled = false;
+    }
+  });
 }
 async function syncNovidadeCommentInsert(novidadeId, text){
   const { data, error } = await sb.from('novidade_comments').insert({novidade_id:novidadeId, author_id:currentUser.id, text}).select().single();
@@ -11079,7 +11199,20 @@ function openNovidadesMural(detailId){
 
 /* ---- "Estudos do Dia" — mesmo visual do mural de novidades acima, mas sem comentários (não pedido) e
    com um "Ver abstract original" pra quem quiser conferir a fonte em inglês por trás do resumo. ---- */
-function estudoDiaTipoLabel(n){ return n.tipo==='revisao' ? 'Artigo de revisão' : 'Estudo original'; }
+// Tipos de estudo selecionáveis no cadastro manual (ver openNoticiaCientificaModal) — 'original' e
+// 'revisao' são os valores já usados pela geração automática; os demais só existem pra quem cadastra
+// o artigo à mão e sabe classificar o desenho do estudo.
+const TIPO_ESTUDO_LABELS = {
+  original: 'Estudo original',
+  revisao: 'Artigo de revisão',
+  revisao_sistematica: 'Revisão sistemática',
+  revisao_narrativa: 'Revisão narrativa',
+  meta_analise: 'Meta-análise',
+  estudo_longitudinal: 'Estudo longitudinal',
+  estudo_coorte: 'Estudo de coorte',
+  ensaio_clinico: 'Ensaio clínico',
+};
+function estudoDiaTipoLabel(n){ return TIPO_ESTUDO_LABELS[n.tipo] || 'Estudo original'; }
 function estudoDiaMetaHtml(n){
   const partes = [escapeHtml(n.periodico), estudoDiaTipoLabel(n)];
   if(n.dataPublicacao) partes.push(new Date(n.dataPublicacao+'T00:00:00').toLocaleDateString('pt-BR'));
@@ -11331,18 +11464,46 @@ function openEstudosDiaMural(){
     btn.addEventListener('click',()=>abrirEstudoDetalhe(btn.dataset.openEstudoDia, 'Voltar aos estudos', openEstudosDiaMural));
   });
 }
-/* Biblioteca completa do NCC Science Update: pesquisa por texto, filtro por área temática e faixa
-   etária, e um filtro "só favoritos" — histórico inteiro, não só os 3 mais recentes. A lista é
-   refiltrada só trocando o conteúdo de #biblioteca-science-lista (sem redesenhar os campos de
-   filtro), pra não perder o foco/cursor de quem está digitando na pesquisa. */
+/* Biblioteca Científica (reformulada a pedido da Daiane): chips de módulo em vez de menu suspenso de
+   área temática/faixa etária — um chip por módulo real do curso (modulosDoCurso('pgncc'), a mesma
+   lista que aparece em Aulas), já que cada artigo pode ser relacionado a um módulo (ver moduloId e a
+   tela de cadastro manual, openNoticiaCientificaModal). Cartões em grade (2 colunas) com título,
+   estrela/favorito e um resumo curto — clicar abre a ficha completa de sempre (abrirEstudoDetalhe). */
+let bibliotecaModuloAtivo = ''; // '' = "Todos"; persiste só durante esta abertura da biblioteca
+function bibliotecaModuloChipsHtml(){
+  const modulos = modulosDoCurso('pgncc');
+  const chips = [`<button type="button" class="biblio-chip${!bibliotecaModuloAtivo?' ativo':''}" data-biblio-modulo="">Todos</button>`]
+    .concat(modulos.map(m=>`<button type="button" class="biblio-chip${bibliotecaModuloAtivo===m.id?' ativo':''}" data-biblio-modulo="${m.id}">${escapeHtml(m.nome)}</button>`));
+  return chips.join('');
+}
+function estudoBibliotecaCardHtml(n){
+  const fav = MEUS_FAVORITOS_ESTUDOS.has(n.id);
+  const modulo = n.moduloId ? getCursoModulo(n.moduloId) : null;
+  const resumo = (n.qualNovidade || n.resumoPratico || '').replace(/\*\*/g,'');
+  const resumoCurto = resumo.length>140 ? resumo.slice(0,140)+'…' : resumo;
+  return `
+    <div class="biblio-card" data-open-estudo-dia="${n.id}" tabindex="0" role="button">
+      <div class="biblio-card-top">
+        <strong class="biblio-card-title">${escapeHtml(n.tituloPt)}</strong>
+        <button type="button" class="biblio-card-fav${fav?' ativo':''}" data-fav-estudo-dia-card="${n.id}" title="${fav?'Remover dos favoritos':'Favoritar'}">${icon('bookmark','tiny')}</button>
+      </div>
+      <div class="biblio-card-tags">
+        <span class="resp-pill">${estudoDiaTipoLabel(n)}</span>
+        ${modulo? `<span class="resp-pill" style="opacity:.75">${escapeHtml(modulo.nome)}</span>` : ''}
+      </div>
+      ${resumoCurto? `<p class="biblio-card-resumo">${escapeHtml(resumoCurto)}</p>` : ''}
+    </div>`;
+}
+/* Biblioteca completa do NCC Science Update: pesquisa por texto, filtro por módulo (chips) e um
+   filtro "só favoritos" — histórico inteiro, não só os 3 mais recentes. A lista é refiltrada só
+   trocando o conteúdo de #biblioteca-science-lista (sem redesenhar a busca/favoritos), pra não perder
+   o foco/cursor de quem está digitando; os chips são redesenhados à parte (bibliotecaModuloChipsHtml)
+   só quando o módulo ativo muda. */
 function bibliotecaScienceFiltrar(){
   const busca = (document.getElementById('biblioteca-science-busca')?.value || '').trim().toLowerCase();
-  const area = document.getElementById('biblioteca-science-area')?.value || '';
-  const faixa = document.getElementById('biblioteca-science-faixa')?.value || '';
   const soFav = !!document.getElementById('biblioteca-science-fav')?.checked;
   let lista = ESTUDOS_CIENTIFICOS.filter(n=>n.ativo);
-  if(area) lista = lista.filter(n=>n.areaTematica===area);
-  if(faixa) lista = lista.filter(n=>n.faixaEtaria===faixa);
+  if(bibliotecaModuloAtivo) lista = lista.filter(n=>n.moduloId===bibliotecaModuloAtivo);
   if(soFav) lista = lista.filter(n=>MEUS_FAVORITOS_ESTUDOS.has(n.id));
   if(busca) lista = lista.filter(n=>
     (n.tituloPt||'').toLowerCase().includes(busca) ||
@@ -11352,27 +11513,34 @@ function bibliotecaScienceFiltrar(){
   lista = lista.slice().sort((a,b)=> new Date(b.publicadoEm||0) - new Date(a.publicadoEm||0));
   const listaEl = document.getElementById('biblioteca-science-lista');
   if(!listaEl) return;
-  listaEl.innerHTML = lista.map(estudoDiaRowHtml).join('') || `<p class="section-sub">Nenhum estudo encontrado com esses filtros.</p>`;
-  listaEl.querySelectorAll('[data-open-estudo-dia]').forEach(btn=>{
-    btn.addEventListener('click',()=>abrirEstudoDetalhe(btn.dataset.openEstudoDia, 'Voltar à biblioteca', abrirBibliotecaScienceUpdate));
+  listaEl.innerHTML = lista.map(estudoBibliotecaCardHtml).join('') || `<p class="section-sub">Nenhum estudo encontrado com esses filtros.</p>`;
+  listaEl.querySelectorAll('[data-open-estudo-dia]').forEach(card=>{
+    card.addEventListener('click',()=>abrirEstudoDetalhe(card.dataset.openEstudoDia, 'Voltar à biblioteca', abrirBibliotecaScienceUpdate));
+    card.addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); card.click(); } });
+  });
+  listaEl.querySelectorAll('[data-fav-estudo-dia-card]').forEach(btn=>{
+    btn.addEventListener('click',(e)=>{
+      e.stopPropagation();
+      const id = btn.dataset.favEstudoDiaCard;
+      const ativo = MEUS_FAVORITOS_ESTUDOS.has(id);
+      if(ativo) MEUS_FAVORITOS_ESTUDOS.delete(id); else MEUS_FAVORITOS_ESTUDOS.add(id);
+      syncEstudoFavoritoToggle(id, !ativo);
+      bibliotecaScienceFiltrar();
+    });
   });
 }
 function abrirBibliotecaScienceUpdate(){
-  const opcoesArea = Object.entries(AREA_TEMATICA_LABELS).map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
-  const opcoesFaixa = Object.entries(FAIXA_ETARIA_LABELS).map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+  bibliotecaModuloAtivo = '';
   document.getElementById('modal').innerHTML = `
     <div class="modal-body form-modal">
       <button class="modal-close" id="modal-close" style="position:static;float:right">${icon('x')}</button>
       <div class="back-row"><button type="button" class="back-btn" id="biblioteca-back">${icon('back')} Voltar</button></div>
-      <h3>Biblioteca — NCC Science Update</h3>
-      <p class="desc">Todo o histórico de estudos já publicados. Pesquise por tema, filtre por área ou faixa etária, ou veja só os que você favoritou.</p>
-      <div class="biblioteca-filtros">
-        <input type="text" class="ps-input" id="biblioteca-science-busca" placeholder="Pesquisar por título, autor ou periódico...">
-        <select class="ps-input" id="biblioteca-science-area"><option value="">Todas as áreas</option>${opcoesArea}</select>
-        <select class="ps-input" id="biblioteca-science-faixa"><option value="">Todas as faixas etárias</option>${opcoesFaixa}</select>
-        <label class="chk-favoritos"><input type="checkbox" id="biblioteca-science-fav"> ${icon('bookmark','tiny')} Só favoritos</label>
-      </div>
-      <div class="novidades-list" id="biblioteca-science-lista"></div>
+      <h3>Biblioteca Científica</h3>
+      <p class="desc">Acervo de artigos científicos organizado por módulo, com busca e recurso de favoritos para você montar a sua própria biblioteca de referência ao longo da Pós.</p>
+      <input type="text" class="ps-input" id="biblioteca-science-busca" placeholder="Pesquisar por título, autor ou periódico..." style="margin-bottom:10px">
+      <div class="biblio-chip-row" id="biblioteca-science-chips">${bibliotecaModuloChipsHtml()}</div>
+      <label class="chk-favoritos" style="margin:10px 0 2px"><input type="checkbox" id="biblioteca-science-fav"> ${icon('bookmark','tiny')} Só favoritos</label>
+      <div class="biblio-card-grid" id="biblioteca-science-lista"></div>
       <div class="modal-actions"><button class="btn-outline" id="modal-close-2">Fechar</button></div>
     </div>
   `;
@@ -11381,9 +11549,14 @@ function abrirBibliotecaScienceUpdate(){
   document.getElementById('modal-close-2').addEventListener('click',closeModal);
   document.getElementById('biblioteca-back').addEventListener('click',openEstudosDiaMural);
   document.getElementById('biblioteca-science-busca').addEventListener('input',bibliotecaScienceFiltrar);
-  document.getElementById('biblioteca-science-area').addEventListener('change',bibliotecaScienceFiltrar);
-  document.getElementById('biblioteca-science-faixa').addEventListener('change',bibliotecaScienceFiltrar);
   document.getElementById('biblioteca-science-fav').addEventListener('change',bibliotecaScienceFiltrar);
+  document.getElementById('biblioteca-science-chips').addEventListener('click',(e)=>{
+    const btn = e.target.closest('[data-biblio-modulo]');
+    if(!btn) return;
+    bibliotecaModuloAtivo = btn.dataset.biblioModulo;
+    document.getElementById('biblioteca-science-chips').innerHTML = bibliotecaModuloChipsHtml();
+    bibliotecaScienceFiltrar();
+  });
   bibliotecaScienceFiltrar();
 }
 /* ---- "Transforme ciência em conteúdo" — gera, com IA, uma peça de divulgação a partir da ficha real
@@ -20069,31 +20242,33 @@ function renderConteudo(){
       <div class="actions"><button class="btn-accent" id="add-novidade-btn">${icon('upload')} Publicar no mural</button></div>
     </div>` : ''}
 
-    ${conteudoSectionHeaderHtml('sec-estudos-dia', 'neuro', 'NCC Science Update — Ciência em Atualização (gerado automaticamente)')}
+    ${conteudoSectionHeaderHtml('sec-estudos-dia', 'neuro', 'Biblioteca Científica / NCC Science Update')}
     ${conteudoAberto('sec-estudos-dia')? `
-    <p class="section-sub" style="margin-top:-6px">Essa é a área de notícias/atualização científica do app (o antigo mural de notícias gerais saiu do Início e da área da equipe). Todo dia, um robô busca estudos reais e recentes nas 10 áreas pedidas (neurociência do desenvolvimento, neuroplasticidade, transtornos do neurodesenvolvimento, funções executivas, saúde mental infantojuvenil, socioemocional, comportamento, educação/inclusão, puberdade/adolescência e intervenções baseadas em evidências), em JAMA Pediatrics, Nature Reviews, PNAS e um grupo amplo de periódicos de psicologia, educação e saúde mental. Filtra só os que têm aplicação prática pra professoras(es), psicólogas(os) ou orientação familiar. Pra cada um, tenta usar o texto completo do artigo (quando está em acesso aberto no PubMed Central) e, só se não achar, cai pro abstract público — e publica até 3 deles direto pros alunos com a ficha aprofundada gerada por IA (10 blocos: contexto, metodologia, resultados, novidade, mecanismos, interpretação, prática, limitações e síntese pra compartilhar), sem passar por revisão antes. Use "Pausar" ou "Remover" aqui se algum card vier com algo errado ou fora do tema.</p>
+    <p class="section-sub" style="margin-top:-6px">Essa é a área de notícias/atualização científica do app (o antigo mural de notícias gerais saiu do Início e da área da equipe). Todo dia, um robô busca estudos reais e recentes nas 10 áreas pedidas, em JAMA Pediatrics, Nature Reviews, PNAS e um grupo amplo de periódicos de psicologia, educação e saúde mental, e publica até 3 deles direto pros alunos com a ficha aprofundada gerada por IA, sem passar por revisão antes. Use "Pausar" ou "Remover" aqui se algum card vier com algo errado ou fora do tema. Use "Cadastrar artigo" pra adicionar você mesma um artigo real que conhece (nunca gerado por IA) e "Editar" pra relacionar qualquer um deles a um módulo — é esse módulo que decide em qual chip o artigo aparece pro aluno na Biblioteca Científica.</p>
     <div class="table-wrap">
       <table class="check-table">
-        <thead><tr><th>Título (PT)</th><th>Área temática</th><th>Fonte</th><th>Periódico</th><th>Tipo</th><th>Publicado em</th><th>Situação</th><th></th></tr></thead>
+        <thead><tr><th>Título (PT)</th><th>Módulo</th><th>Fonte</th><th>Periódico</th><th>Tipo</th><th>Publicado em</th><th>Situação</th><th></th></tr></thead>
         <tbody>
-          ${ESTUDOS_CIENTIFICOS.map(n=>`
+          ${ESTUDOS_CIENTIFICOS.map(n=>{ const modulo = n.moduloId? getCursoModulo(n.moduloId) : null; return `
             <tr>
               <td style="min-width:200px">${escapeHtml(n.tituloPt)}</td>
-              <td style="min-width:150px;color:var(--text-mute)">${n.areaTematica? escapeHtml(AREA_TEMATICA_LABELS[n.areaTematica]||n.areaTematica) : '—'}</td>
+              <td style="min-width:170px;color:var(--text-mute)">${modulo? escapeHtml(modulo.nome) : '—'}</td>
               <td style="min-width:110px">${n.textoCompletoDisponivel? '<span class="resp-pill">Texto completo</span>' : '<span class="resp-pill" style="opacity:.7">Abstract</span>'}</td>
               <td style="min-width:140px;color:var(--text-mute)">${escapeHtml(n.periodico)}</td>
               <td><span class="resp-pill">${estudoDiaTipoLabel(n)}</span></td>
               <td style="white-space:nowrap">${n.publicadoEm? new Date(n.publicadoEm).toLocaleDateString('pt-BR') : '—'}</td>
               <td><span class="resp-pill">${n.ativo? 'No ar' : 'Pausado'}</span></td>
               <td style="white-space:nowrap">
+                <button class="btn-mini" data-edit-estudo-dia="${n.id}">${icon('edit','tiny')} Editar</button>
                 <button class="btn-mini" data-toggle-estudo-dia="${n.id}">${n.ativo? 'Pausar' : 'Reativar'}</button>
                 <button class="btn-mini danger" data-del-estudo-dia="${n.id}">${icon('trash')} Remover</button>
               </td>
             </tr>
-          `).join('') || `<tr><td colspan="8" style="color:var(--text-mute)">Nenhum estudo gerado ainda.</td></tr>`}
+          `; }).join('') || `<tr><td colspan="8" style="color:var(--text-mute)">Nenhum estudo gerado ainda.</td></tr>`}
         </tbody>
       </table>
-    </div>` : ''}
+    </div>
+    <div class="actions" style="margin-top:12px"><button class="btn-accent" id="add-estudo-dia-btn">${icon('upload','tiny')} Cadastrar artigo</button></div>` : ''}
 
     ${conteudoSectionHeaderHtml('sec-aulas', 'film', 'Aulas')}
     ${conteudoAberto('sec-aulas')? `
@@ -20525,6 +20700,11 @@ function renderConteudo(){
       renderConteudo();
     });
   });
+  document.querySelectorAll('[data-edit-estudo-dia]').forEach(btn=>{
+    btn.addEventListener('click',()=>openNoticiaCientificaModal(btn.dataset.editEstudoDia));
+  });
+  const addEstudoDiaBtn = document.getElementById('add-estudo-dia-btn');
+  if(addEstudoDiaBtn) addEstudoDiaBtn.addEventListener('click', ()=>openNoticiaCientificaModal(null));
   document.querySelectorAll('[data-del-estudo-dia]').forEach(btn=>{
     btn.addEventListener('click',()=>{
       if(!confirmDelete('Remover este estudo do mural "Estudos do Dia"? Essa ação não pode ser desfeita.')) return;

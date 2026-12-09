@@ -514,6 +514,7 @@
   .biblio-search-input{width:100%;background:var(--bg-card);border:1px solid var(--border);border-radius:999px;color:var(--text);padding:11px 16px 11px 42px;font-size:13.5px;font-family:inherit;}
   .biblio-search-input::placeholder{color:var(--text-mute);}
   .biblio-search-input:focus{outline:none;border-color:var(--accent);}
+  .biblio-filtros-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:4px;}
   .biblio-chip{font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-dim);cursor:pointer;transition:background .15s,border-color .15s,color .15s;flex-shrink:0;white-space:nowrap;}
   .biblio-chip:hover{border-color:var(--accent);}
   .biblio-chip.ativo{background:var(--accent);border-color:var(--accent);color:#fff;}
@@ -11472,21 +11473,20 @@ function openEstudosDiaMural(){
     btn.addEventListener('click',()=>abrirEstudoDetalhe(btn.dataset.openEstudoDia, 'Voltar aos estudos', openEstudosDiaMural));
   });
 }
-/* Biblioteca Científica (reformulada a pedido da Daiane): chips de módulo em vez de menu suspenso de
-   área temática/faixa etária — um chip por módulo real do curso (modulosDoCurso('pgncc'), a mesma
-   lista que aparece em Aulas), já que cada artigo pode ser relacionado a um módulo (ver moduloId e a
-   tela de cadastro manual, openNoticiaCientificaModal). São 15 módulos (nomes reais, nem sempre
-   curtos) — pra não virar uma parede de chips quebrando linha (poluído, segundo a Daiane), a fileira
-   usa o mesmo carrossel horizontal com setas já usado em Aulas pros cartões de módulo (row-scroll/
-   row-scroll-wrap/bindRowScrollers), em vez de deixar tudo visível de uma vez em várias linhas.
-   Cartões em grade (2 colunas) com título, estrela/favorito e um resumo curto — clicar abre a ficha
-   completa de sempre (abrirEstudoDetalhe). */
-let bibliotecaModuloAtivo = ''; // '' = "Todos"; persiste só durante esta abertura da biblioteca
-function bibliotecaModuloChipsHtml(){
+/* Biblioteca Científica (reformulada a pedido da Daiane): filtro por módulo real do curso
+   (modulosDoCurso('pgncc'), a mesma lista que aparece em Aulas), já que cada artigo pode ser
+   relacionado a um módulo (ver moduloId e a tela de cadastro manual, openNoticiaCientificaModal).
+   São 15 módulos com nomes reais (frases longas da ementa) — chips (mesmo em carrossel horizontal)
+   ficaram poluídos visualmente porque cabiam só 1-2 por vez; um menu suspenso resolve isso sem
+   limitar a lista (todos os módulos continuam filtráveis, só que num <select> em vez de uma fileira
+   de botões). Cartões em grade (2 colunas) com título, estrela/favorito e um resumo curto — clicar
+   abre a ficha completa de sempre (abrirEstudoDetalhe). */
+let bibliotecaModuloAtivo = ''; // '' = "Todos os módulos"; persiste só durante esta abertura da biblioteca
+function bibliotecaModuloOpcoesHtml(){
   const modulos = modulosDoCurso('pgncc');
-  const chips = [`<button type="button" class="biblio-chip${!bibliotecaModuloAtivo?' ativo':''}" data-biblio-modulo="">Todos</button>`]
-    .concat(modulos.map(m=>`<button type="button" class="biblio-chip${bibliotecaModuloAtivo===m.id?' ativo':''}" data-biblio-modulo="${m.id}">${escapeHtml(m.nome)}</button>`));
-  return chips.join('');
+  const opcoes = [`<option value="">Todos os módulos</option>`]
+    .concat(modulos.map(m=>`<option value="${m.id}" ${bibliotecaModuloAtivo===m.id?'selected':''}>${escapeHtml(m.nome)}</option>`));
+  return opcoes.join('');
 }
 function estudoBibliotecaCardHtml(n){
   const fav = MEUS_FAVORITOS_ESTUDOS.has(n.id);
@@ -11501,11 +11501,10 @@ function estudoBibliotecaCardHtml(n){
       ${resumoCurto? `<p class="biblio-card-resumo">${escapeHtml(resumoCurto)}</p>` : ''}
     </div>`;
 }
-/* Biblioteca completa do NCC Science Update: pesquisa por texto, filtro por módulo (chips, em
-   carrossel horizontal) e um filtro "só favoritos" — histórico inteiro, não só os 3 mais recentes. A
-   lista é refiltrada só trocando o conteúdo de #biblioteca-science-lista (sem redesenhar a busca/
-   favoritos), pra não perder o foco/cursor de quem está digitando; os chips são redesenhados à parte
-   (bibliotecaModuloChipsHtml) só quando o módulo ativo muda. */
+/* Biblioteca completa do NCC Science Update: pesquisa por texto, filtro por módulo (menu suspenso) e
+   um filtro "só favoritos" — histórico inteiro, não só os 3 mais recentes. A lista é refiltrada só
+   trocando o conteúdo de #biblioteca-science-lista (sem redesenhar a busca/favoritos/select), pra não
+   perder o foco/cursor de quem está digitando. */
 function bibliotecaScienceFiltrar(){
   const busca = (document.getElementById('biblioteca-science-busca')?.value || '').trim().toLowerCase();
   const soFav = !!document.getElementById('biblioteca-science-fav')?.checked;
@@ -11548,12 +11547,10 @@ function abrirBibliotecaScienceUpdate(){
         ${icon('search')}
         <input type="text" class="biblio-search-input" id="biblioteca-science-busca" placeholder="Pesquisar por título, autor ou periódico...">
       </div>
-      <div class="row-scroll-wrap">
-        <button type="button" class="row-scroll-btn left is-hidden" aria-label="Rolar para a esquerda">${icon('back')}</button>
-        <div class="row-scroll" id="biblioteca-science-chips">${bibliotecaModuloChipsHtml()}</div>
-        <button type="button" class="row-scroll-btn right is-hidden" aria-label="Rolar para a direita">${icon('back')}</button>
+      <div class="biblio-filtros-row">
+        <select class="ps-input" id="biblioteca-science-modulo" style="max-width:320px">${bibliotecaModuloOpcoesHtml()}</select>
+        <label class="chk-favoritos"><input type="checkbox" id="biblioteca-science-fav"> ${icon('star','tiny')} Só favoritos</label>
       </div>
-      <label class="chk-favoritos" style="margin:10px 0 2px"><input type="checkbox" id="biblioteca-science-fav"> ${icon('star','tiny')} Só favoritos</label>
       <div class="biblio-card-grid" id="biblioteca-science-lista"></div>
       <div class="modal-actions"><button class="btn-outline" id="modal-close-2">Fechar</button></div>
     </div>
@@ -11564,14 +11561,10 @@ function abrirBibliotecaScienceUpdate(){
   document.getElementById('biblioteca-back').addEventListener('click',openEstudosDiaMural);
   document.getElementById('biblioteca-science-busca').addEventListener('input',bibliotecaScienceFiltrar);
   document.getElementById('biblioteca-science-fav').addEventListener('change',bibliotecaScienceFiltrar);
-  document.getElementById('biblioteca-science-chips').addEventListener('click',(e)=>{
-    const btn = e.target.closest('[data-biblio-modulo]');
-    if(!btn) return;
-    bibliotecaModuloAtivo = btn.dataset.biblioModulo;
-    document.getElementById('biblioteca-science-chips').innerHTML = bibliotecaModuloChipsHtml();
+  document.getElementById('biblioteca-science-modulo').addEventListener('change',(e)=>{
+    bibliotecaModuloAtivo = e.target.value;
     bibliotecaScienceFiltrar();
   });
-  bindRowScrollers();
   bibliotecaScienceFiltrar();
 }
 /* ---- "Transforme ciência em conteúdo" — gera, com IA, uma peça de divulgação a partir da ficha real
@@ -20259,7 +20252,7 @@ function renderConteudo(){
 
     ${conteudoSectionHeaderHtml('sec-estudos-dia', 'neuro', 'Biblioteca Científica / NCC Science Update')}
     ${conteudoAberto('sec-estudos-dia')? `
-    <p class="section-sub" style="margin-top:-6px">Essa é a área de notícias/atualização científica do app (o antigo mural de notícias gerais saiu do Início e da área da equipe). Todo dia, um robô busca estudos reais e recentes nas 10 áreas pedidas, em JAMA Pediatrics, Nature Reviews, PNAS e um grupo amplo de periódicos de psicologia, educação e saúde mental, e publica até 3 deles direto pros alunos com a ficha aprofundada gerada por IA, sem passar por revisão antes. Use "Pausar" ou "Remover" aqui se algum card vier com algo errado ou fora do tema. Use "Cadastrar artigo" pra adicionar você mesma um artigo real que conhece (nunca gerado por IA) e "Editar" pra relacionar qualquer um deles a um módulo — é esse módulo que decide em qual chip o artigo aparece pro aluno na Biblioteca Científica.</p>
+    <p class="section-sub" style="margin-top:-6px">Essa é a área de notícias/atualização científica do app (o antigo mural de notícias gerais saiu do Início e da área da equipe). Todo dia, um robô busca estudos reais e recentes nas 10 áreas pedidas, em JAMA Pediatrics, Nature Reviews, PNAS e um grupo amplo de periódicos de psicologia, educação e saúde mental, e publica até 3 deles direto pros alunos com a ficha aprofundada gerada por IA, sem passar por revisão antes. Use "Pausar" ou "Remover" aqui se algum card vier com algo errado ou fora do tema. Use "Cadastrar artigo" pra adicionar você mesma um artigo real que conhece (nunca gerado por IA) e "Editar" pra relacionar qualquer um deles a um módulo — é esse módulo que decide em qual filtro o artigo aparece pro aluno na Biblioteca Científica.</p>
     <div class="table-wrap">
       <table class="check-table">
         <thead><tr><th>Título (PT)</th><th>Módulo</th><th>Fonte</th><th>Periódico</th><th>Tipo</th><th>Publicado em</th><th>Situação</th><th></th></tr></thead>

@@ -511,7 +511,7 @@
   .biblio-chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px;}
   .biblio-search-wrap{position:relative;margin-bottom:14px;}
   .biblio-search-wrap .icon{position:absolute;left:15px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--text-mute);pointer-events:none;}
-  .biblio-search-input{width:100%;background:var(--bg-card);border:1px solid var(--border);border-radius:999px;color:var(--text);padding:11px 16px 11px 42px;font-size:13.5px;font-family:inherit;}
+  .biblio-search-input{width:100%;background:var(--bg-card);border:1px solid var(--border);border-radius:999px;color:var(--text);padding:10px 16px 10px 42px;font-size:13px;font-family:inherit;}
   .biblio-search-input::placeholder{color:var(--text-mute);}
   .biblio-search-input:focus{outline:none;border-color:var(--accent);}
   .biblio-filtros-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:4px;}
@@ -523,11 +523,11 @@
   .biblio-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .15s;text-align:left;}
   .biblio-card:hover{border-color:var(--accent);transform:translateY(-2px);}
   .biblio-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
-  .biblio-card-title{font-size:14px;line-height:1.35;color:var(--text);}
+  .biblio-card-title{font-size:13px;line-height:1.35;color:var(--text);}
   .biblio-card-fav{flex-shrink:0;width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--bg-elev);display:flex;align-items:center;justify-content:center;color:var(--text-mute);}
   .biblio-card-fav.ativo{background:rgba(217,165,60,.15);border-color:#d9a53c;color:#a9741f;}
   .biblio-card-tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
-  .biblio-card-resumo{font-size:12.5px;color:var(--text-dim);line-height:1.5;margin:0;}
+  .biblio-card-resumo{font-size:11.5px;color:var(--text-dim);line-height:1.5;margin:0;}
   /* Painel "Transforme ciência em conteúdo". */
   .gerador-form{display:flex;flex-direction:column;gap:10px;margin-top:6px;}
   .gerador-resultado{white-space:pre-wrap;background:var(--bg-elev);border-radius:var(--radius-sm);padding:14px;font-size:13px;line-height:1.55;margin-top:10px;max-height:360px;overflow:auto;}
@@ -8496,6 +8496,9 @@ function estagioMentoria(mes){
 let currentUser = null;      // usuário autenticado no Supabase
 let currentUserRole = null;  // papel REAL da conta ('aluno'|'staff') — não confundir com currentRole (visualização atual)
 let currentUserProfile = null; // linha de profiles do próprio usuário logado (fallback quando não há mentorados)
+// Única fonte real de "quem pode ser equipe interna" — espelha a função is_staff() do Supabase (pedido
+// da Daiane, dez/2026: só essas duas contas, nunca qualquer outra, mesmo que role='staff' no banco).
+const STAFF_EMAILS_PERMITIDOS = ['daiane.fraga@gmail.com', 'neurocienciadainfancia@gmail.com'];
 
 /* ================= MODO DEMONSTRAÇÃO (visitante sem conta, "Conhecer a plataforma") =================
    Deixa quem ainda não é aluno navegar pela plataforma de verdade, com um perfil fictício (escolhido na
@@ -8634,7 +8637,11 @@ async function bootstrapData(){
   if(perr) throw perr;
 
   const me = profiles.find(p=>p.id===currentUser.id);
-  currentUserRole = me ? me.role : 'aluno';
+  // Espelha a trava de verdade do banco (is_staff() no Supabase): só essas duas contas podem ser
+  // "equipe interna", mesmo que profiles.role de alguma outra conta seja marcado 'staff' por engano no
+  // futuro — sem isso, essa conta veria a navegação de equipe aqui, mas toda escrita falharia (RLS).
+  const emailEquipePermitido = STAFF_EMAILS_PERMITIDOS.includes((currentUser.email||'').toLowerCase());
+  currentUserRole = me ? (me.role==='staff' ? (emailEquipePermitido ? 'staff' : 'aluno') : me.role) : 'aluno';
   currentUserProfile = me ? {id:me.id, name:me.name, initials:me.initials, color:me.color, avatarUrl:me.avatar_url||null, tier:me.tier||'mentorado', extraPrograms:me.extra_programs||[], bonus:!!me.bonus, aulasLiberadas:!!me.aulas_liberadas} : null;
 
   /* Papel 'vendas' (vendedora do time): acesso restrito ao Registro de Sessões 1:1 e nada mais.
@@ -8769,6 +8776,7 @@ async function bootstrapData(){
     id:n.id, pmid:n.pmid, tituloOriginal:n.titulo_original, tituloPt:n.titulo_pt, periodico:n.periodico,
     tipo:n.tipo, autores:n.autores||'', dataPublicacao:n.data_publicacao, doi:n.doi||'', link:n.link,
     abstractOriginal:n.abstract_original||'', resumoPratico:n.resumo_pratico, ativo:!!n.ativo,
+    aprovado:n.aprovado!==false,
     publicoAlvo:n.publico_alvo||[], publicadoEm:n.publicado_em, createdAt:n.created_at,
     areaTematica:n.area_tematica||'', faixaEtaria:n.faixa_etaria||'', tempoLeituraMin:n.tempo_leitura_min||null,
     moduloId:n.modulo_id||'',
@@ -9444,7 +9452,7 @@ function openNoticiaCientificaModal(id){
         ESTUDOS_CIENTIFICOS.push({
           id:data.id, pmid:data.pmid||null, tituloOriginal, tituloPt, periodico, tipo:fields.tipo,
           autores:fields.autores||'', dataPublicacao:fields.data_publicacao, doi:fields.doi||'', link:data.link,
-          abstractOriginal:'', resumoPratico, ativo:fields.ativo, publicoAlvo:[], publicadoEm:data.publicado_em,
+          abstractOriginal:'', resumoPratico, ativo:fields.ativo, aprovado:true, publicoAlvo:[], publicadoEm:data.publicado_em,
           createdAt:data.created_at, areaTematica:'', faixaEtaria:fields.faixa_etaria||'', tempoLeituraMin:null,
           moduloId:fields.modulo_id||'', oQueFoiInvestigado:'', qualNovidade:'', oQueAconteceCerebro:'',
           oQueMudaPratica:'', limitacoesCuidados:'', populacaoInvestigada:'', oQueMotivou:'', comoFoiConduzido:'',
@@ -10966,7 +10974,7 @@ function bindEssenciaBannerCarrossel(){
    nunca repetidas) continue guardado na tabela — "Estudos do Dia" é pra mostrar a leva mais
    recente, não virar uma biblioteca crescente sem fim. */
 function estudosDiaRecentes(){
-  return ESTUDOS_CIENTIFICOS.filter(n=>n.ativo)
+  return ESTUDOS_CIENTIFICOS.filter(n=>n.ativo && n.aprovado!==false)
     .slice().sort((a,b)=> new Date(b.publicadoEm||0) - new Date(a.publicadoEm||0))
     .slice(0,3);
 }
@@ -11504,18 +11512,20 @@ function openEstudosDiaMural(){
    busca, filtro por módulo (modulosDoCurso('pgncc')) e favoritos, igual a versão anterior. */
 let bibliotecaTipoAtivo = null; // null = tela de classificação; um código de tipo = dentro da lista daquele tipo
 let bibliotecaModuloAtivo = ''; // '' = "Todos os módulos"; só usado dentro da lista de um tipo
+let bibliotecaTopModulo = ''; // módulo escolhido na tela principal (antes de entrar num tipo) — estado separado do de cima
+let bibliotecaTopBusca = ''; // palavra-chave digitada na tela principal — mantida pra sobreviver a reabertura (ex.: ao voltar da ficha de um estudo)
 let MEUS_TIPOS_FAVORITOS = new Set(); // favoritar uma categoria (não um artigo) — só nesta sessão, não persiste no banco
-function bibliotecaModuloOpcoesHtml(){
+function bibliotecaModuloOpcoesHtml(selecionado){
   const modulos = modulosDoCurso('pgncc');
   const opcoes = [`<option value="">Todos os módulos</option>`]
-    .concat(modulos.map(m=>`<option value="${m.id}" ${bibliotecaModuloAtivo===m.id?'selected':''}>${escapeHtml(m.nome)}</option>`));
+    .concat(modulos.map(m=>`<option value="${m.id}" ${selecionado===m.id?'selected':''}>${escapeHtml(m.nome)}</option>`));
   return opcoes.join('');
 }
 function tipoEstudoCardHtml(tipoCode){
   const fav = MEUS_TIPOS_FAVORITOS.has(tipoCode);
   const label = TIPO_ESTUDO_LABELS[tipoCode] || tipoCode;
   const def = TIPO_ESTUDO_DEFINICOES[tipoCode] || '';
-  const qtd = ESTUDOS_CIENTIFICOS.filter(n=>n.ativo && n.tipo===tipoCode).length;
+  const qtd = ESTUDOS_CIENTIFICOS.filter(n=>n.ativo && n.aprovado!==false && n.tipo===tipoCode).length;
   return `
     <div class="biblio-card" data-open-tipo="${tipoCode}" tabindex="0" role="button">
       <div class="biblio-card-top">
@@ -11546,7 +11556,7 @@ function estudoBibliotecaCardHtml(n){
 function bibliotecaScienceFiltrar(){
   const busca = (document.getElementById('biblioteca-science-busca')?.value || '').trim().toLowerCase();
   const soFav = !!document.getElementById('biblioteca-science-fav')?.checked;
-  let lista = ESTUDOS_CIENTIFICOS.filter(n=>n.ativo);
+  let lista = ESTUDOS_CIENTIFICOS.filter(n=>n.ativo && n.aprovado!==false);
   if(bibliotecaTipoAtivo) lista = lista.filter(n=>n.tipo===bibliotecaTipoAtivo);
   if(bibliotecaModuloAtivo) lista = lista.filter(n=>n.moduloId===bibliotecaModuloAtivo);
   if(soFav) lista = lista.filter(n=>MEUS_FAVORITOS_ESTUDOS.has(n.id));
@@ -11574,18 +11584,76 @@ function bibliotecaScienceFiltrar(){
     });
   });
 }
-// Tela principal da Biblioteca Científica: grade de classificação por tipo de estudo (ver comentário
-// acima). Não lista artigos diretamente — isso fica na tela de dentro de cada tipo (abrirBibliotecaTipoLista).
+/* Tela principal da Biblioteca Científica: busca por palavra-chave + filtro por módulo (menu
+   suspenso), os dois ANTES da área de classificação, igual ao mockup da Daiane. Por padrão mostra a
+   grade de classificação por tipo de estudo; no instante em que o aluno digita uma palavra-chave ou
+   escolhe um módulo específico, a área troca pra uma lista com os estudos de QUALQUER tipo que batam
+   com esse filtro (não faria sentido pedir pra escolher um tipo primeiro só pra poder pesquisar). Só a
+   área de baixo (#biblioteca-top-area) é redesenhada a cada busca, pra não perder o foco de quem tá
+   digitando. */
+function bibliotecaTopRender(){
+  const busca = (document.getElementById('biblioteca-top-busca')?.value || '').trim();
+  bibliotecaTopBusca = busca;
+  const buscaLower = busca.toLowerCase();
+  const area = document.getElementById('biblioteca-top-area');
+  if(!area) return;
+  if(busca || bibliotecaTopModulo){
+    let lista = ESTUDOS_CIENTIFICOS.filter(n=>n.ativo && n.aprovado!==false);
+    if(bibliotecaTopModulo) lista = lista.filter(n=>n.moduloId===bibliotecaTopModulo);
+    if(buscaLower) lista = lista.filter(n=>
+      (n.tituloPt||'').toLowerCase().includes(buscaLower) ||
+      (n.autores||'').toLowerCase().includes(buscaLower) ||
+      (n.periodico||'').toLowerCase().includes(buscaLower)
+    );
+    lista = lista.slice().sort((a,b)=> new Date(b.publicadoEm||0) - new Date(a.publicadoEm||0));
+    area.innerHTML = `<div class="biblio-card-grid">${lista.map(estudoBibliotecaCardHtml).join('') || `<p class="section-sub">Nenhum estudo encontrado com esses filtros.</p>`}</div>`;
+    area.querySelectorAll('[data-open-estudo-dia]').forEach(card=>{
+      card.addEventListener('click',()=>abrirEstudoDetalhe(card.dataset.openEstudoDia, 'Voltar à biblioteca', abrirBibliotecaScienceUpdate));
+      card.addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); card.click(); } });
+    });
+    area.querySelectorAll('[data-fav-estudo-dia-card]').forEach(btn=>{
+      btn.addEventListener('click',(e)=>{
+        e.stopPropagation();
+        const id = btn.dataset.favEstudoDiaCard;
+        const ativo = MEUS_FAVORITOS_ESTUDOS.has(id);
+        if(ativo) MEUS_FAVORITOS_ESTUDOS.delete(id); else MEUS_FAVORITOS_ESTUDOS.add(id);
+        syncEstudoFavoritoToggle(id, !ativo);
+        bibliotecaTopRender();
+      });
+    });
+  } else {
+    const tipos = Object.keys(TIPO_ESTUDO_DEFINICOES);
+    area.innerHTML = `<div class="biblio-card-grid">${tipos.map(tipoEstudoCardHtml).join('') || `<p class="section-sub">Nenhuma classificação cadastrada ainda.</p>`}</div>`;
+    area.querySelectorAll('[data-open-tipo]').forEach(card=>{
+      card.addEventListener('click',()=>abrirBibliotecaTipoLista(card.dataset.openTipo));
+      card.addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); card.click(); } });
+    });
+    area.querySelectorAll('[data-fav-tipo]').forEach(btn=>{
+      btn.addEventListener('click',(e)=>{
+        e.stopPropagation();
+        const t = btn.dataset.favTipo;
+        if(MEUS_TIPOS_FAVORITOS.has(t)) MEUS_TIPOS_FAVORITOS.delete(t); else MEUS_TIPOS_FAVORITOS.add(t);
+        bibliotecaTopRender();
+      });
+    });
+  }
+}
 function abrirBibliotecaScienceUpdate(){
   bibliotecaTipoAtivo = null;
-  const tipos = Object.keys(TIPO_ESTUDO_DEFINICOES);
   document.getElementById('modal').innerHTML = `
     <div class="modal-body form-modal">
       <button class="modal-close" id="modal-close" style="position:static;float:right">${icon('x')}</button>
       <div class="back-row"><button type="button" class="back-btn" id="biblioteca-back">${icon('back')} Voltar</button></div>
       <h3>Biblioteca Científica</h3>
-      <p class="desc">Acervo de artigos científicos organizado por classificação — escolha um tipo de estudo pra ver os artigos daquele desenho de pesquisa, com busca, filtro por módulo e favoritos.</p>
-      <div class="biblio-card-grid">${tipos.map(tipoEstudoCardHtml).join('') || `<p class="section-sub">Nenhuma classificação cadastrada ainda.</p>`}</div>
+      <p class="desc">Acervo de artigos científicos organizado por classificação — escolha um tipo de estudo pra ver os artigos daquele desenho de pesquisa, ou pesquise direto por palavra-chave.</p>
+      <div class="biblio-search-wrap">
+        ${icon('search')}
+        <input type="text" class="biblio-search-input" id="biblioteca-top-busca" placeholder="Pesquisar por título, autor ou periódico..." value="${escapeAttr(bibliotecaTopBusca)}">
+      </div>
+      <div class="biblio-filtros-row">
+        <select class="ps-input" id="biblioteca-top-modulo" style="max-width:320px">${bibliotecaModuloOpcoesHtml(bibliotecaTopModulo)}</select>
+      </div>
+      <div id="biblioteca-top-area"></div>
       <div class="modal-actions"><button class="btn-outline" id="modal-close-2">Fechar</button></div>
     </div>
   `;
@@ -11593,18 +11661,12 @@ function abrirBibliotecaScienceUpdate(){
   document.getElementById('modal-close').addEventListener('click',closeModal);
   document.getElementById('modal-close-2').addEventListener('click',closeModal);
   document.getElementById('biblioteca-back').addEventListener('click',openEstudosDiaMural);
-  document.querySelectorAll('[data-open-tipo]').forEach(card=>{
-    card.addEventListener('click',()=>abrirBibliotecaTipoLista(card.dataset.openTipo));
-    card.addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); card.click(); } });
+  document.getElementById('biblioteca-top-busca').addEventListener('input',bibliotecaTopRender);
+  document.getElementById('biblioteca-top-modulo').addEventListener('change',(e)=>{
+    bibliotecaTopModulo = e.target.value;
+    bibliotecaTopRender();
   });
-  document.querySelectorAll('[data-fav-tipo]').forEach(btn=>{
-    btn.addEventListener('click',(e)=>{
-      e.stopPropagation();
-      const t = btn.dataset.favTipo;
-      if(MEUS_TIPOS_FAVORITOS.has(t)) MEUS_TIPOS_FAVORITOS.delete(t); else MEUS_TIPOS_FAVORITOS.add(t);
-      abrirBibliotecaScienceUpdate();
-    });
-  });
+  bibliotecaTopRender();
 }
 // Lista de artigos de um tipo específico (aberta a partir de um cartão de classificação) — busca,
 // filtro por módulo e favoritos, igual a versão anterior da Biblioteca, só que já pré-filtrada pelo tipo.
@@ -11624,7 +11686,7 @@ function abrirBibliotecaTipoLista(tipoCode){
         <input type="text" class="biblio-search-input" id="biblioteca-science-busca" placeholder="Pesquisar por título, autor ou periódico...">
       </div>
       <div class="biblio-filtros-row">
-        <select class="ps-input" id="biblioteca-science-modulo" style="max-width:320px">${bibliotecaModuloOpcoesHtml()}</select>
+        <select class="ps-input" id="biblioteca-science-modulo" style="max-width:320px">${bibliotecaModuloOpcoesHtml(bibliotecaModuloAtivo)}</select>
         <label class="chk-favoritos"><input type="checkbox" id="biblioteca-science-fav"> ${icon('star','tiny')} Só favoritos</label>
       </div>
       <div class="biblio-card-grid" id="biblioteca-science-lista"></div>
@@ -20328,12 +20390,38 @@ function renderConteudo(){
 
     ${conteudoSectionHeaderHtml('sec-estudos-dia', 'neuro', 'Biblioteca Científica / NCC Science Update')}
     ${conteudoAberto('sec-estudos-dia')? `
-    <p class="section-sub" style="margin-top:-6px">Essa é a área de notícias/atualização científica do app (o antigo mural de notícias gerais saiu do Início e da área da equipe). Todo dia, um robô busca estudos reais e recentes nas 10 áreas pedidas, em JAMA Pediatrics, Nature Reviews, PNAS e um grupo amplo de periódicos de psicologia, educação e saúde mental, e publica até 3 deles direto pros alunos com a ficha aprofundada gerada por IA, sem passar por revisão antes. Use "Pausar" ou "Remover" aqui se algum card vier com algo errado ou fora do tema. Use "Cadastrar artigo" pra adicionar você mesma um artigo real que conhece (nunca gerado por IA) e "Editar" pra relacionar qualquer um deles a um módulo — é esse módulo que decide em qual filtro o artigo aparece pro aluno na Biblioteca Científica.</p>
+    <p class="section-sub" style="margin-top:-6px">Essa é a área de notícias/atualização científica do app (o antigo mural de notícias gerais saiu do Início e da área da equipe). Todo dia, um robô busca estudos reais e recentes — agora mirando deliberadamente nas combinações de área temática × tipo de estudo com menos artigos cadastrados, pra ir completando a biblioteca aos poucos, em lotes pequenos — em JAMA Pediatrics, Nature Reviews, PNAS e um grupo amplo de periódicos de psicologia, educação e saúde mental. Cada artigo encontrado fica <strong>pendente de aprovação</strong> (veja abaixo) até você revisar e aprovar — só depois disso ele vira visível pros alunos. Use "Pausar" ou "Remover" na tabela se algum artigo já aprovado vier com algo errado depois. Use "Cadastrar artigo" pra adicionar você mesma um artigo real que conhece (nunca gerado por IA — esses entram já aprovados) e "Editar" pra relacionar qualquer um deles a um módulo — é esse módulo que decide em qual filtro o artigo aparece pro aluno na Biblioteca Científica.</p>
+    ${(()=>{
+      const pendentes = ESTUDOS_CIENTIFICOS.filter(n=>n.aprovado===false);
+      if(!pendentes.length) return '';
+      return `
+      <div class="pendentes-aprovacao-box" style="margin:14px 0 18px;padding:14px;border:1px solid var(--accent);border-radius:var(--radius-md);background:var(--bg-card)">
+        <h4 style="margin:0 0 4px;display:flex;align-items:center;gap:6px">${icon('alert','tiny')} Pendentes de aprovação (${pendentes.length})</h4>
+        <p class="section-sub" style="margin:0 0 12px">Estudos que o robô já encontrou e avaliou, mirando as combinações de área × tipo com menos artigos na biblioteca, mas que ainda não foram revisados por você — eles não aparecem pros alunos até serem aprovados aqui. Rejeitar apaga o registro de vez.</p>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${pendentes.map(n=>{ const modulo = n.moduloId? getCursoModulo(n.moduloId) : null; return `
+          <div class="pendente-card" style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px">
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <strong style="font-size:13.5px">${escapeHtml(n.tituloPt)}</strong>
+              <span class="resp-pill">${estudoDiaTipoLabel(n)}</span>
+            </div>
+            <p class="section-sub" style="margin:4px 0 0">${escapeHtml(n.periodico)}${n.areaTematica && AREA_TEMATICA_LABELS[n.areaTematica]? ' · '+AREA_TEMATICA_LABELS[n.areaTematica] : ''}${modulo? ' · '+escapeHtml(modulo.nome) : ''}</p>
+            ${n.qualNovidade? `<p style="font-size:12.5px;color:var(--text-dim);margin:6px 0 0">${escapeHtml(n.qualNovidade)}</p>` : ''}
+            <div class="actions" style="margin-top:8px">
+              <button class="btn-mini" data-ver-pendente-estudo="${n.id}">${icon('book','tiny')} Ver ficha completa</button>
+              <button class="btn-accent" data-aprovar-estudo-dia="${n.id}">${icon('check','tiny')} Aprovar</button>
+              <button class="btn-mini danger" data-rejeitar-estudo-dia="${n.id}">${icon('trash','tiny')} Rejeitar</button>
+            </div>
+          </div>
+          `; }).join('')}
+        </div>
+      </div>`;
+    })()}
     <div class="table-wrap">
       <table class="check-table">
         <thead><tr><th>Título (PT)</th><th>Módulo</th><th>Fonte</th><th>Periódico</th><th>Tipo</th><th>Publicado em</th><th>Situação</th><th></th></tr></thead>
         <tbody>
-          ${ESTUDOS_CIENTIFICOS.map(n=>{ const modulo = n.moduloId? getCursoModulo(n.moduloId) : null; return `
+          ${ESTUDOS_CIENTIFICOS.filter(n=>n.aprovado!==false).map(n=>{ const modulo = n.moduloId? getCursoModulo(n.moduloId) : null; return `
             <tr>
               <td style="min-width:200px">${escapeHtml(n.tituloPt)}</td>
               <td style="min-width:170px;color:var(--text-mute)">${modulo? escapeHtml(modulo.nome) : '—'}</td>
@@ -20348,7 +20436,7 @@ function renderConteudo(){
                 <button class="btn-mini danger" data-del-estudo-dia="${n.id}">${icon('trash')} Remover</button>
               </td>
             </tr>
-          `; }).join('') || `<tr><td colspan="8" style="color:var(--text-mute)">Nenhum estudo gerado ainda.</td></tr>`}
+          `; }).join('') || `<tr><td colspan="8" style="color:var(--text-mute)">Nenhum estudo aprovado ainda.</td></tr>`}
         </tbody>
       </table>
     </div>
@@ -20786,6 +20874,28 @@ function renderConteudo(){
   });
   document.querySelectorAll('[data-edit-estudo-dia]').forEach(btn=>{
     btn.addEventListener('click',()=>openNoticiaCientificaModal(btn.dataset.editEstudoDia));
+  });
+  // Aprovação manual dos estudos que o robô buscou por área×tipo (ver gerar-noticias-estudos) — só
+  // depois de aprovado aqui o estudo fica visível pro aluno (RLS exige ativo=true AND aprovado=true).
+  document.querySelectorAll('[data-ver-pendente-estudo]').forEach(btn=>{
+    btn.addEventListener('click',()=>abrirEstudoDetalhe(btn.dataset.verPendenteEstudo, 'Voltar', closeModal));
+  });
+  document.querySelectorAll('[data-aprovar-estudo-dia]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const n = ESTUDOS_CIENTIFICOS.find(x=>x.id==btn.dataset.aprovarEstudoDia);
+      if(!n) return;
+      n.aprovado = true;
+      syncEstudoDiaUpdate(n.id, {aprovado:true});
+      renderConteudo();
+    });
+  });
+  document.querySelectorAll('[data-rejeitar-estudo-dia]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      if(!confirmDelete('Rejeitar e apagar este estudo pendente? Essa ação não pode ser desfeita.')) return;
+      const idx = ESTUDOS_CIENTIFICOS.findIndex(x=>x.id==btn.dataset.rejeitarEstudoDia);
+      if(idx>-1){ syncEstudoDiaDelete(ESTUDOS_CIENTIFICOS[idx].id); ESTUDOS_CIENTIFICOS.splice(idx,1); }
+      renderConteudo();
+    });
   });
   const addEstudoDiaBtn = document.getElementById('add-estudo-dia-btn');
   if(addEstudoDiaBtn) addEstudoDiaBtn.addEventListener('click', ()=>openNoticiaCientificaModal(null));

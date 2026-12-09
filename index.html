@@ -508,7 +508,7 @@
   /* Chips de módulo (filtro por tópico) + grade de cartões da Biblioteca Científica reformulada —
      um chip por módulo real do curso (ver modulosDoCurso('pgncc')), não mais um <select>. */
   .biblio-chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px;}
-  .biblio-chip{font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-dim);cursor:pointer;transition:background .15s,border-color .15s,color .15s;}
+  .biblio-chip{font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-dim);cursor:pointer;transition:background .15s,border-color .15s,color .15s;flex-shrink:0;white-space:nowrap;}
   .biblio-chip:hover{border-color:var(--accent);}
   .biblio-chip.ativo{background:var(--accent);border-color:var(--accent);color:#fff;}
   .biblio-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;}
@@ -9348,7 +9348,7 @@ function syncEstudoFavoritoToggle(noticiaId, favoritado){
 /* ---- Cadastro manual de artigo na Biblioteca Científica (Conteúdo → NCC Science Update) ----
    Único jeito de a equipe inserir um artigo real conhecido, sem depender da geração automática por
    IA — todos os campos são digitados pela própria equipe, nunca inventados. id=null cria um artigo
-   novo; id de um artigo existente abre pra edição (serve também pra só relacionar um módulo a um
+   novo; id de um artigo existente abre pra edição (serve também pra só relacionar um tema a um
    artigo que a IA já gerou). */
 function openNoticiaCientificaModal(id){
   const n = id ? ESTUDOS_CIENTIFICOS.find(x=>x.id===id) : null;
@@ -11467,8 +11467,12 @@ function openEstudosDiaMural(){
 /* Biblioteca Científica (reformulada a pedido da Daiane): chips de módulo em vez de menu suspenso de
    área temática/faixa etária — um chip por módulo real do curso (modulosDoCurso('pgncc'), a mesma
    lista que aparece em Aulas), já que cada artigo pode ser relacionado a um módulo (ver moduloId e a
-   tela de cadastro manual, openNoticiaCientificaModal). Cartões em grade (2 colunas) com título,
-   estrela/favorito e um resumo curto — clicar abre a ficha completa de sempre (abrirEstudoDetalhe). */
+   tela de cadastro manual, openNoticiaCientificaModal). São 15 módulos (nomes reais, nem sempre
+   curtos) — pra não virar uma parede de chips quebrando linha (poluído, segundo a Daiane), a fileira
+   usa o mesmo carrossel horizontal com setas já usado em Aulas pros cartões de módulo (row-scroll/
+   row-scroll-wrap/bindRowScrollers), em vez de deixar tudo visível de uma vez em várias linhas.
+   Cartões em grade (2 colunas) com título, estrela/favorito e um resumo curto — clicar abre a ficha
+   completa de sempre (abrirEstudoDetalhe). */
 let bibliotecaModuloAtivo = ''; // '' = "Todos"; persiste só durante esta abertura da biblioteca
 function bibliotecaModuloChipsHtml(){
   const modulos = modulosDoCurso('pgncc');
@@ -11478,7 +11482,6 @@ function bibliotecaModuloChipsHtml(){
 }
 function estudoBibliotecaCardHtml(n){
   const fav = MEUS_FAVORITOS_ESTUDOS.has(n.id);
-  const modulo = n.moduloId ? getCursoModulo(n.moduloId) : null;
   const resumo = (n.qualNovidade || n.resumoPratico || '').replace(/\*\*/g,'');
   const resumoCurto = resumo.length>140 ? resumo.slice(0,140)+'…' : resumo;
   return `
@@ -11487,18 +11490,14 @@ function estudoBibliotecaCardHtml(n){
         <strong class="biblio-card-title">${escapeHtml(n.tituloPt)}</strong>
         <button type="button" class="biblio-card-fav${fav?' ativo':''}" data-fav-estudo-dia-card="${n.id}" title="${fav?'Remover dos favoritos':'Favoritar'}">${icon('bookmark','tiny')}</button>
       </div>
-      <div class="biblio-card-tags">
-        <span class="resp-pill">${estudoDiaTipoLabel(n)}</span>
-        ${modulo? `<span class="resp-pill" style="opacity:.75">${escapeHtml(modulo.nome)}</span>` : ''}
-      </div>
       ${resumoCurto? `<p class="biblio-card-resumo">${escapeHtml(resumoCurto)}</p>` : ''}
     </div>`;
 }
-/* Biblioteca completa do NCC Science Update: pesquisa por texto, filtro por módulo (chips) e um
-   filtro "só favoritos" — histórico inteiro, não só os 3 mais recentes. A lista é refiltrada só
-   trocando o conteúdo de #biblioteca-science-lista (sem redesenhar a busca/favoritos), pra não perder
-   o foco/cursor de quem está digitando; os chips são redesenhados à parte (bibliotecaModuloChipsHtml)
-   só quando o módulo ativo muda. */
+/* Biblioteca completa do NCC Science Update: pesquisa por texto, filtro por módulo (chips, em
+   carrossel horizontal) e um filtro "só favoritos" — histórico inteiro, não só os 3 mais recentes. A
+   lista é refiltrada só trocando o conteúdo de #biblioteca-science-lista (sem redesenhar a busca/
+   favoritos), pra não perder o foco/cursor de quem está digitando; os chips são redesenhados à parte
+   (bibliotecaModuloChipsHtml) só quando o módulo ativo muda. */
 function bibliotecaScienceFiltrar(){
   const busca = (document.getElementById('biblioteca-science-busca')?.value || '').trim().toLowerCase();
   const soFav = !!document.getElementById('biblioteca-science-fav')?.checked;
@@ -11538,7 +11537,11 @@ function abrirBibliotecaScienceUpdate(){
       <h3>Biblioteca Científica</h3>
       <p class="desc">Acervo de artigos científicos organizado por módulo, com busca e recurso de favoritos para você montar a sua própria biblioteca de referência ao longo da Pós.</p>
       <input type="text" class="ps-input" id="biblioteca-science-busca" placeholder="Pesquisar por título, autor ou periódico..." style="margin-bottom:10px">
-      <div class="biblio-chip-row" id="biblioteca-science-chips">${bibliotecaModuloChipsHtml()}</div>
+      <div class="row-scroll-wrap">
+        <button type="button" class="row-scroll-btn left is-hidden" aria-label="Rolar para a esquerda">${icon('back')}</button>
+        <div class="row-scroll" id="biblioteca-science-chips">${bibliotecaModuloChipsHtml()}</div>
+        <button type="button" class="row-scroll-btn right is-hidden" aria-label="Rolar para a direita">${icon('back')}</button>
+      </div>
       <label class="chk-favoritos" style="margin:10px 0 2px"><input type="checkbox" id="biblioteca-science-fav"> ${icon('bookmark','tiny')} Só favoritos</label>
       <div class="biblio-card-grid" id="biblioteca-science-lista"></div>
       <div class="modal-actions"><button class="btn-outline" id="modal-close-2">Fechar</button></div>
@@ -11557,6 +11560,7 @@ function abrirBibliotecaScienceUpdate(){
     document.getElementById('biblioteca-science-chips').innerHTML = bibliotecaModuloChipsHtml();
     bibliotecaScienceFiltrar();
   });
+  bindRowScrollers();
   bibliotecaScienceFiltrar();
 }
 /* ---- "Transforme ciência em conteúdo" — gera, com IA, uma peça de divulgação a partir da ficha real

@@ -2230,7 +2230,7 @@ const NAV_LABELS = {
   dashboard:['chart','Dashboard do Curso'], dashboardmentoria:['chart','Dashboard da Mentoria'],
   painel:['compass','Painel Profissional'],
   biblioteca:['biblioteca','Desenvolvimento de Serviços para a Infância'],
-  estudos:['book','Biblioteca Científica'],
+  estudos:['book','Dialogador Científico'],
   palestras:['mic','Estúdio de Palestras do NCC'],
   projetoacademico:['briefcase','Projeto Acadêmico'],
   sessoes:['video','Minhas Sessões 1:1'], metas:['target','Minhas Metas'],
@@ -8549,6 +8549,16 @@ function getViewingTier(){
   const s = getStudent(currentStudentId);
   return s ? (s.tier||'mentorado') : 'mentorado';
 }
+/* "Ferramentas NeuroPlat" (Dialogador Científico, Biblioteca Científica, NCC Science Update, Meus
+   Estudos de Caso) nasceu como exclusiva da Pós-Graduação NCC — pedido da Daiane (dez/2026): continua
+   liberada de verdade só pra quem é da Pós-Graduação ou da Mentoria NCC ("mentorado tem acesso a
+   tudo"), mas o grupo e seus itens agora aparecem pra QUALQUER tier de aluno (mesma ordem do índice pra
+   todo mundo) — só que bloqueados (cadeado) pra Formação, Clube do Livro e Método/Curso Gravado, no
+   mesmo padrão já usado em Painel Profissional/Projeto Acadêmico pra quem não é mentorado. */
+function neuroplatLiberado(){
+  const t = getViewingTier();
+  return t==='pgncc' || t==='mentorado';
+}
 
 function timeAgo(iso){
   if(!iso) return '';
@@ -10224,22 +10234,29 @@ function setupNav(){
     btn.innerHTML = `${icon(ic)}<span>${label}</span>`;
     btn.addEventListener('click',()=>goTo(view));
   });
-  /* "Biblioteca Científica" e "NCC Science Update" no menu (só aparecem pra quem é da Pós-Graduação
-     NCC, tier 'pgncc' — ver setRole): não são "views" de verdade, abrem os mesmos modais já usados no
-     card de acesso rápido do Início (ver acessoRapidoHtml/bindAcessoRapido), então são ligados à parte
-     aqui, igual ao padrão já usado em nav-prontuarios/nav-neurotodasidades. */
+  /* "Biblioteca Científica" e "NCC Science Update" no menu (liberados de verdade só pra Pós-Graduação
+     e Mentoria — ver neuroplatLiberado/setRole; aparecem com cadeado pros demais tiers): não são
+     "views" de verdade, abrem os mesmos modais já usados no card de acesso rápido do Início (ver
+     acessoRapidoHtml/bindAcessoRapido), então são ligados à parte aqui, igual ao padrão já usado em
+     nav-prontuarios/nav-neurotodasidades (inclusive o cadeado, via dataset.locked). */
   const navBibliotecaScience = document.getElementById('nav-biblioteca-science');
-  navBibliotecaScience.innerHTML = `${icon('biblioteca')}<span>Biblioteca Científica</span>`;
-  navBibliotecaScience.addEventListener('click',()=>{
+  navBibliotecaScience.addEventListener('click',(e)=>{
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('sidebar-backdrop').classList.remove('open');
+    if(e.currentTarget.dataset.locked){
+      openBloqueioMentoradosModal('Biblioteca Científica', 'A Biblioteca Científica, com os artigos classificados por tipo de estudo, é exclusiva para quem está matriculado na Pós-Graduação NCC ou na Mentoria NCC. Fale com a nossa equipe para conhecer essas opções.');
+      return;
+    }
     abrirBibliotecaScienceUpdate();
   });
   const navScienceUpdate = document.getElementById('nav-science-update');
-  navScienceUpdate.innerHTML = `${icon('newspaper')}<span>NCC Science Update</span>`;
-  navScienceUpdate.addEventListener('click',()=>{
+  navScienceUpdate.addEventListener('click',(e)=>{
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('sidebar-backdrop').classList.remove('open');
+    if(e.currentTarget.dataset.locked){
+      openBloqueioMentoradosModal('NCC Science Update', 'A atualização científica contínua do NCC Science Update é exclusiva para quem está matriculado na Pós-Graduação NCC ou na Mentoria NCC. Fale com a nossa equipe para conhecer essas opções.');
+      return;
+    }
     openEstudosDiaMural();
   });
   document.getElementById('logout-btn').innerHTML = `${icon('logout')}<span>Sair</span>`;
@@ -10355,13 +10372,17 @@ function openBloqueioMentoradosModal(titulo, texto){
    para a Infância, Dashboard da Mentoria) — mesmo padrão visual já usado no bloqueio da Agenda ao Vivo. O item continua
    aparecendo no menu pra todo mundo (com cadeado), e é só ao clicar que aparece esse aviso pra quem não
    é mentorado, convidando a falar com a equipe sobre o pacote. */
-function renderBloqueioMentorados(viewId, titulo, previewHtml){
+function renderBloqueioMentorados(viewId, titulo, previewHtml, textoCustom){
   const msgZap = encodeURIComponent(`Olá! Gostaria de saber mais sobre o pacote da Mentoria NCC para liberar o acesso a "${titulo}".`);
+  // textoCustom é só pros itens que também liberam por outro caminho além da Mentoria (ex.: Ferramentas
+  // NeuroPlat, liberada pra Pós-Graduação NCC também — ver renderEstudosDeCaso) — sem ele, cai no texto
+  // padrão de sempre (exclusivo de mentorados).
+  const texto = textoCustom || `${titulo} é exclusivo para mentorados da Mentoria NCC. Fale com a nossa equipe para conhecer o pacote e migrar seu acesso.`;
   document.getElementById('view-'+viewId).innerHTML = `
     <div class="locked-view">
       <div class="locked-icon">${icon('lock')}</div>
       <h2>${escapeHtml(titulo)} bloqueado</h2>
-      <p>${escapeHtml(titulo)} é exclusivo para mentorados da Mentoria NCC. Fale com a nossa equipe para conhecer o pacote e migrar seu acesso.</p>
+      <p>${escapeHtml(texto)}</p>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">
         <button class="btn-accent" id="bloqueio-mentorados-voltar">Voltar ao Início</button>
         <a class="btn-outline" href="https://wa.me/5548992118883?text=${msgZap}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:7px;color:#25d366;border-color:#25d366">${icon('whatsapp','tiny')} Falar no WhatsApp</a>
@@ -10576,10 +10597,12 @@ function setRole(role){
      completa lá embaixo, no fim de setRole) — mas isso precisa ser decidido JÁ AQUI, antes dos blocos
      abaixo que leem NAV_LABELS.agenda pra desenhar o cadeado, senão o cadeado usaria o rótulo antigo. */
   const isPgnccView = role==='aluno' && viewingTier==='pgncc';
+  // Ferramentas NeuroPlat (Dialogador Científico, Biblioteca Científica, NCC Science Update, Meus
+  // Estudos de Caso) liberada de verdade só pra Pós-Graduação e Mentoria — ver neuroplatLiberado().
+  const isNeuroplatUnlocked = role==='aluno' && neuroplatLiberado();
   NAV_LABELS.agenda[1] = isPgnccView ? 'Agenda de Aulas ao Vivo' : 'Agenda ao Vivo';
   NAV_LABELS.comunidade[1] = isPgnccView ? 'Comunidade de Profissionais' : 'Comunidade';
-  NAV_LABELS.estudos[1] = isPgnccView ? 'Dialogador Científico' : 'Biblioteca Científica';
-  /* Área Coletiva (Aulas, Comunidade, Ranking, Agenda ao Vivo, Clube do Livro, Biblioteca Científica) é
+  /* Área Coletiva (Aulas, Comunidade, Ranking, Agenda ao Vivo, Clube do Livro, Dialogador Científico) é
      igual pra qualquer tier de aluno — Curso Gravado, Mentoria, Formação e PGNCC. */
   ['inicio','aulas','comunidade','ranking','clubelivro','estudos'].forEach(v=>{
     const el = document.querySelector(`.nav-item[data-view="${v}"]`);
@@ -10687,28 +10710,48 @@ function setRole(role){
      Curso agora é aberto pra qualquer tier, então também não redireciona mais. */
   if(role==='aluno' && isCursoView && ['sessoes','metas'].includes(currentView)){ goTo('inicio'); }
   if(role==='staff' && ['inicio','aulas','comunidade','ranking','dashboard','dashboardmentoria','painel','palestras','projetoacademico','biblioteca','estudos','sessoes','metas'].includes(currentView)){ goTo('visaogeral'); }
-  /* Menu específico da Pós-Graduação NCC (tier 'pgncc') — pedido da Daiane (dez/2026): agrupa os itens
-     do dia a dia da Pós sob "Pós-Graduação" e as ferramentas de ciência sob "Ferramentas NeuroPlat",
-     sem esconder nada do resto do índice (que continua com o mesmo cadeado de sempre pra quem não é da
-     Mentoria — ver comentário lá em cima: "não esconda, deixe só bloqueado"). Só reorganiza
-     visualmente (via style.order — a barra lateral já é um flex column) e troca o texto de alguns
-     rótulos; pros demais tiers, tudo volta exatamente como era. isPgnccView e os três rótulos já foram
-     decididos lá em cima (antes do cadeado da Agenda ao Vivo ser desenhado). */
+  /* Índice único pra qualquer tier de aluno — pedido da Daiane (dez/2026): antes a Pós-Graduação NCC
+     tinha uma ordem própria (Pós-Graduação / Ferramentas NeuroPlat / Painel Profissional e Mentoria /
+     Minha Área / NCC Integração) enquanto Mentoria, Formação e Clube do Livro seguiam outra ordem
+     (sem o grupo Ferramentas NeuroPlat, que ficava escondido). Agora a MESMA ordem e os MESMOS grupos
+     valem pra qualquer tier — o que muda por tier é só o cadeado (igual já era pra Painel
+     Profissional/Projeto Acadêmico): Ferramentas NeuroPlat (Dialogador Científico, Biblioteca
+     Científica, NCC Science Update, Meus Estudos de Caso) vem liberada pra Pós-Graduação e Mentoria
+     ("mentorado tem acesso a tudo"), e com cadeado pra Formação, Clube do Livro e Método/Curso Gravado.
+     Só o texto do rótulo "Pós-Graduação"/"Área Coletiva" (e "Comunidade"/"Agenda ao Vivo") continua
+     mudando por tier — isso é só texto, não muda a ordem nem os grupos. */
   const coletivaLabel = document.getElementById('nav-group-coletiva');
   if(coletivaLabel) coletivaLabel.textContent = isPgnccView ? 'Pós-Graduação' : 'Área Coletiva';
   const comunidadeBtn = document.querySelector('.nav-item[data-view="comunidade"]');
-  if(comunidadeBtn) comunidadeBtn.innerHTML = `${icon(NAV_LABELS.comunidade[0])}<span>${NAV_LABELS.comunidade[1]}</span>`;
+  if(comunidadeBtn && !isClubeOnlyView) comunidadeBtn.innerHTML = `${icon(NAV_LABELS.comunidade[0])}<span>${NAV_LABELS.comunidade[1]}</span>`;
   const estudosBtn = document.querySelector('.nav-item[data-view="estudos"]');
-  if(estudosBtn) estudosBtn.innerHTML = `${icon(NAV_LABELS.estudos[0])}<span>${NAV_LABELS.estudos[1]}</span>`;
+  if(estudosBtn && !isClubeOnlyView) estudosBtn.innerHTML = `${icon(NAV_LABELS.estudos[0])}<span>${NAV_LABELS.estudos[1]}</span>`;
+  const NEUROPLAT_LOCK_TITLE = 'Disponível apenas para quem está na Pós-Graduação NCC ou na Mentoria NCC';
   const neuroplatLabel = document.getElementById('nav-group-neuroplat');
-  if(neuroplatLabel) neuroplatLabel.style.display = isPgnccView ? 'flex' : 'none';
+  if(neuroplatLabel) neuroplatLabel.style.display = role==='aluno' ? 'flex' : 'none';
   const navBiblioteca = document.getElementById('nav-biblioteca-science');
-  if(navBiblioteca) navBiblioteca.style.display = isPgnccView ? 'flex' : 'none';
+  if(navBiblioteca){
+    navBiblioteca.style.display = role==='aluno' ? 'flex' : 'none';
+    navBiblioteca.innerHTML = `${icon('biblioteca')}<span>Biblioteca Científica</span>` + (role==='aluno' && !isNeuroplatUnlocked
+      ? `<span style="margin-left:auto;display:flex" title="${NEUROPLAT_LOCK_TITLE}">${icon('lock','tiny')}</span>` : '');
+    navBiblioteca.dataset.locked = (role==='aluno' && !isNeuroplatUnlocked) ? '1' : '';
+  }
   const navScience = document.getElementById('nav-science-update');
-  if(navScience) navScience.style.display = isPgnccView ? 'flex' : 'none';
+  if(navScience){
+    navScience.style.display = role==='aluno' ? 'flex' : 'none';
+    navScience.innerHTML = `${icon('newspaper')}<span>NCC Science Update</span>` + (role==='aluno' && !isNeuroplatUnlocked
+      ? `<span style="margin-left:auto;display:flex" title="${NEUROPLAT_LOCK_TITLE}">${icon('lock','tiny')}</span>` : '');
+    navScience.dataset.locked = (role==='aluno' && !isNeuroplatUnlocked) ? '1' : '';
+  }
   const estudosDeCasoBtn = document.querySelector('.nav-item[data-view="estudosdecaso"]');
-  if(estudosDeCasoBtn) estudosDeCasoBtn.style.display = isPgnccView ? 'flex' : 'none';
-  const PGNCC_NAV_ORDER = [
+  if(estudosDeCasoBtn){
+    estudosDeCasoBtn.style.display = role==='aluno' ? 'flex' : 'none';
+    const [edcIc,edcLabel] = NAV_LABELS.estudosdecaso;
+    estudosDeCasoBtn.innerHTML = (role==='aluno' && !isNeuroplatUnlocked)
+      ? `${icon(edcIc)}<span>${edcLabel}</span><span style="margin-left:auto;display:flex" title="${NEUROPLAT_LOCK_TITLE}">${icon('lock','tiny')}</span>`
+      : `${icon(edcIc)}<span>${edcLabel}</span>`;
+  }
+  const NAV_ORDER_UNIFICADA = [
     ['id','nav-group-coletiva'], ['view','aulas'], ['view','agenda'], ['view','comunidade'], ['view','ranking'],
     ['id','nav-group-neuroplat'], ['view','estudos'], ['id','nav-biblioteca-science'], ['id','nav-science-update'],
     ['view','estudosdecaso'], ['view','clubelivro'],
@@ -10716,15 +10759,17 @@ function setRole(role){
     ['id','nav-group-individual'], ['view','dashboard'], ['view','dashboardmentoria'], ['view','metas'], ['view','sessoes'],
     ['id','nav-group-integracao'], ['id','nav-prontuarios'], ['id','nav-neurotodasidades'],
   ];
-  PGNCC_NAV_ORDER.forEach(([kind,key],i)=>{
+  NAV_ORDER_UNIFICADA.forEach(([kind,key],i)=>{
     const el = kind==='id' ? document.getElementById(key) : document.querySelector(`.nav-item[data-view="${key}"]`);
-    if(el) el.style.order = isPgnccView ? String(i+1) : '';
+    if(el) el.style.order = String(i+1);
   });
   /* "Sair" (sidebar-footer) usa margin-top:auto pra ficar sempre colado embaixo — isso só funciona
      enquanto ele continuar com o maior "order" da barra lateral, senão pularia pro meio da lista
-     assim que os itens acima ganhassem um order explícito. */
+     assim que os itens acima ganhassem um order explícito. Como o índice único (NAV_ORDER_UNIFICADA)
+     agora aplica order pra qualquer tier (não só Pós-Graduação), o rodapé precisa do maior order sempre,
+     não só quando isPgnccView. */
   const sidebarFooter = document.querySelector('.sidebar-footer');
-  if(sidebarFooter) sidebarFooter.style.order = isPgnccView ? String(PGNCC_NAV_ORDER.length+1) : '';
+  if(sidebarFooter) sidebarFooter.style.order = String(NAV_ORDER_UNIFICADA.length+1);
 }
 
 function renderProfile(){
@@ -13947,8 +13992,14 @@ function renderInicioPgncc(s){
 
 /* ---- Meus Estudos de Caso (Pós-Graduação): área em desenvolvimento — pedido da Daiane (dez/2026).
    Por enquanto, só o aviso "em desenvolvimento" com links pros recursos que já existem hoje
-   (Dialogador Científico e Comunidade de Profissionais) — nenhuma funcionalidade simulada. */
+   (Dialogador Científico e Comunidade de Profissionais) — nenhuma funcionalidade simulada. Faz parte
+   das Ferramentas NeuroPlat, liberada só pra Pós-Graduação e Mentoria (ver neuroplatLiberado) — quem
+   não é de nenhuma das duas vê o aviso de bloqueio padrão em vez do "em desenvolvimento". */
 function renderEstudosDeCaso(){
+  if(currentRole==='aluno' && !neuroplatLiberado()){
+    renderBloqueioMentorados('estudosdecaso', 'Meus Estudos de Caso', null, 'Meus Estudos de Caso é exclusivo para quem está matriculado na Pós-Graduação NCC ou na Mentoria NCC. Fale com a nossa equipe para conhecer essas opções.');
+    return;
+  }
   document.getElementById('view-estudosdecaso').innerHTML = `
     <div class="locked-view">
       <div class="locked-icon">${icon('bookmark')}</div>
@@ -23841,9 +23892,9 @@ function demoPlaceholderImg(label){
 }
 
 const DEMO_PERFIS = [
-  { tier:'mentorado', icone:'compass', titulo:'Mentoria NCC', texto:'Acesso completo: Aulas, Comunidade, Agenda ao Vivo, Clube do Livro, Biblioteca Científica, Painel Profissional, Estúdio de Palestras, Projeto Acadêmico e Desenvolvimento de Serviços para a Infância.' },
-  { tier:'formacao', icone:'award', titulo:'Aluno Formação NCC', texto:'Aulas, Comunidade, Agenda ao Vivo, Clube do Livro, Biblioteca Científica, Ferramentas NCC e acompanhamento individual (Sessões 1:1 e Metas). As áreas exclusivas da Mentoria aparecem com um cadeado, como numa conta real.' },
-  { tier:'pgncc', icone:'idcard', titulo:'Aluno Pós-Graduação NCC', texto:'Aulas, Comunidade, Agenda ao Vivo, Clube do Livro, Biblioteca Científica, Ferramentas NCC e acompanhamento individual (Sessões 1:1 e Metas). As áreas exclusivas da Mentoria aparecem com um cadeado, como numa conta real.' },
+  { tier:'mentorado', icone:'compass', titulo:'Mentoria NCC', texto:'Acesso completo: Aulas, Comunidade, Agenda ao Vivo, Clube do Livro, Dialogador Científico, Biblioteca Científica, NCC Science Update, Meus Estudos de Caso, Painel Profissional, Estúdio de Palestras, Projeto Acadêmico e Desenvolvimento de Serviços para a Infância.' },
+  { tier:'formacao', icone:'award', titulo:'Aluno Formação NCC', texto:'Aulas, Comunidade, Agenda ao Vivo, Clube do Livro, Dialogador Científico, Ferramentas NCC e acompanhamento individual (Sessões 1:1 e Metas). As áreas exclusivas da Mentoria e da Pós-Graduação (Painel Profissional, Projeto Acadêmico, Biblioteca Científica, NCC Science Update, Meus Estudos de Caso) aparecem com um cadeado, como numa conta real.' },
+  { tier:'pgncc', icone:'idcard', titulo:'Aluno Pós-Graduação NCC', texto:'Aulas, Comunidade de Profissionais, Agenda de Aulas ao Vivo, Clube do Livro, Dialogador Científico, Biblioteca Científica, NCC Science Update, Meus Estudos de Caso e Ferramentas NCC. As áreas exclusivas da Mentoria (Painel Profissional, Estúdio de Palestras, Projeto Acadêmico) aparecem com um cadeado, como numa conta real.' },
   { tier:'clube_livro', icone:'book', titulo:'Somente Clube do Livro', texto:'Acesso só ao Clube do Livro. As demais áreas aparecem bloqueadas no menu, exatamente como numa conta real cadastrada só no Clube.' },
 ];
 

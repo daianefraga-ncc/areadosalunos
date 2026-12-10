@@ -14075,7 +14075,11 @@ function renderInicioSemAcesso(s){
 /* ---- Início de quem está matriculado na Pós-Graduação NCC (tier 'pgncc') ----
    Painel próprio (pedido da Daiane, dez/2026): nada de faturamento/palestras/"Continue assistindo" do
    Método aqui — isso é da Mentoria e não se aplica a quem está cursando a Pós. Antes, pgncc caía sem
-   querer no Início da Mentoria (ver renderInicio); agora tem o dele. */
+   querer no Início da Mentoria (ver renderInicio); agora tem o dele. Porém (pedido da Daiane, dez/2026,
+   2ª rodada) o banner de "Eventos que indicamos" e os cards de acesso rápido (NCC Science Update,
+   notícias/novidades, Clínica/Escola/Gestão) continuam aparecendo aqui também, iguais aos de quem é
+   Clube do Livro, Formação ou Mentoria (ver essenciaBannerHtml/acessoRapidoHtml) — só o restante da
+   tela (stat-row, "Continue de onde parou", Ferramentas NeuroPlat) é exclusivo da Pós. */
 function pgnccModulosStatus(s){
   const modulos = modulosDoCurso('pgncc');
   const concluidos = modulos.filter(m=>{
@@ -14131,6 +14135,9 @@ function renderInicioPgncc(s){
       <div class="stat-card"><div class="label">Aulas assistidas</div><div class="value" style="font-size:16px">${feitas} de ${pgnccAulas.length}</div></div>
     </div>
 
+    ${essenciaBannerHtml()}
+    ${acessoRapidoHtml()}
+
     <h2 class="section-title">${icon('film')} Continue de onde parou</h2>
     ${continuar? `
       <div class="topic-row">
@@ -14172,6 +14179,8 @@ function renderInicioPgncc(s){
       else if(btn.dataset.ferramentaModal==='scienceupdate') openEstudosDiaMural();
     });
   });
+  bindEssenciaBannerCarrossel();
+  bindAcessoRapido();
   bindOpenCourseTags(document.getElementById('view-inicio'));
 }
 

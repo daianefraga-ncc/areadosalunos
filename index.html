@@ -8560,11 +8560,12 @@ function getViewingTier(){
   const s = getStudent(currentStudentId);
   return s ? (s.tier||'mentorado') : 'mentorado';
 }
-/* "Ferramentas NeuroPlat" (hoje: Dialogador Científico e Biblioteca Científica — "Meus Estudos de Caso"
-   mudou de grupo e "NCC Science Update" saiu do menu, ver NAV_ORDER_UNIFICADA) nasceu como exclusiva da
-   Pós-Graduação NCC — pedido da Daiane (dez/2026): liberada de verdade pra quem é da Formação, da
-   Pós-Graduação ou da Mentoria NCC (atualizado dez/2026 — antes só Pós-Graduação/Mentoria; ver as
-   descrições novas dessas duas ferramentas, que citam as três trilhas), mas o grupo e seus itens
+/* "Ferramentas NeuroPlat" (hoje: Dialogador Científico, Biblioteca Científica e Estudos de Caso —
+   "NCC Science Update" saiu do menu, ver NAV_ORDER_UNIFICADA; "Estudos de Caso" chegou a passar uma
+   rodada em "Painel Profissional e Mentoria" e voltou pra cá, pedido da Daiane dez/2026) nasceu como
+   exclusiva da Pós-Graduação NCC — pedido da Daiane (dez/2026): liberada de verdade pra quem é da
+   Formação, da Pós-Graduação ou da Mentoria NCC (atualizado dez/2026 — antes só Pós-Graduação/Mentoria;
+   ver as descrições novas dessas ferramentas, que citam as três trilhas), mas o grupo e seus itens
    aparecem pra QUALQUER tier de aluno (mesma ordem do índice pra todo mundo) — só que bloqueados
    (cadeado) pro Clube do Livro e pro Método/Curso Gravado, no mesmo padrão já usado em Painel
    Profissional/Projeto Acadêmico pra quem não é mentorado. */
@@ -10726,13 +10727,13 @@ function setRole(role){
     if(el) el.style.display = role==='aluno' ? 'flex' : 'none';
   });
   /* Painel Profissional e Mentoria (Painel Profissional, Montar Palestra, Projeto Acadêmico, Biblioteca
-     de Negócios, Estudos de Caso) e o Dashboard da Mentoria (Minha Área) aparecem pra qualquer tier de
-     aluno, mas com cadeado pra quem não está na Mentoria NCC (Curso Gravado, Formação, PGNCC) — ao
-     clicar, a própria tela mostra o aviso (ver renderBloqueioMentorados, chamado de dentro de cada
-     renderX). "Estudos de Caso" mudou de grupo — pedido da Daiane (dez/2026): antes ficava em
-     Ferramentas NeuroPlat (liberado pra Pós-Graduação também); agora segue a mesma regra dos outros
-     itens desse grupo, só pra mentorados da Mentoria mesmo. */
-  ['painel','palestras','projetoacademico','biblioteca','estudosdecaso'].forEach(v=>{
+     de Negócios) e o Dashboard da Mentoria (Minha Área) aparecem pra qualquer tier de aluno, mas com
+     cadeado pra quem não está na Mentoria NCC (Curso Gravado, Formação, PGNCC) — ao clicar, a própria
+     tela mostra o aviso (ver renderBloqueioMentorados, chamado de dentro de cada renderX). "Estudos de
+     Caso" voltou pra Ferramentas NeuroPlat — pedido da Daiane (dez/2026): tinha ido pra esse grupo antes,
+     agora voltou (ver o bloco de Ferramentas NeuroPlat, mais abaixo, onde o cadeado dele é tratado junto
+     com Dialogador Científico/Biblioteca Científica). */
+  ['painel','palestras','projetoacademico','biblioteca'].forEach(v=>{
     const el = document.querySelector(`.nav-item[data-view="${v}"]`);
     if(!el) return;
     el.style.display = role==='aluno' ? 'flex' : 'none';
@@ -10832,11 +10833,13 @@ function setRole(role){
   if(role==='staff' && ['inicio','aulas','comunidade','ranking','dashboard','dashboardmentoria','painel','palestras','projetoacademico','biblioteca','estudos','sessoes','metas'].includes(currentView)){ goTo('visaogeral'); }
   /* Índice único pra qualquer tier de aluno — pedido da Daiane (dez/2026): a MESMA ordem e os MESMOS
      grupos valem pra qualquer tier — o que muda por tier é só o cadeado (igual já era pra Painel
-     Profissional/Projeto Acadêmico). Dois ajustes de grupo (dez/2026, segunda rodada): "NCC Science
-     Update" saiu do índice (fica só no card de acesso rápido do Início) e "Estudos de Caso" (antes "Meus
-     Estudos de Caso") saiu de Ferramentas NeuroPlat e foi pra Painel Profissional e Mentoria, passando a
-     seguir a mesma regra desse grupo (só mentorado). Ferramentas NeuroPlat (hoje: Dialogador Científico,
-     Biblioteca Científica) vem liberada pra Formação, Pós-Graduação e Mentoria ("mentorado tem acesso a
+     Profissional/Projeto Acadêmico). Ajustes de grupo (dez/2026): "NCC Science Update" saiu do índice
+     (fica só no card de acesso rápido do Início). "Estudos de Caso" (antes "Meus Estudos de Caso") chegou
+     a sair de Ferramentas NeuroPlat pra ir pra Painel Profissional e Mentoria (passando a seguir a regra
+     "só mentorado" desse grupo), mas a Daiane pediu de volta pra Ferramentas NeuroPlat pouco depois —
+     então hoje segue de novo a mesma regra de Dialogador Científico/Biblioteca Científica
+     (neuroplatLiberado). Ferramentas NeuroPlat (hoje: Dialogador Científico, Biblioteca Científica,
+     Estudos de Caso) vem liberada pra Formação, Pós-Graduação e Mentoria ("mentorado tem acesso a
      tudo"), e com cadeado só pro Clube do Livro e pro Método/Curso Gravado. Clube do Livro fica dentro de
      Área Coletiva/Pós-Graduação (logo depois de Ranking). Só o texto do rótulo "Pós-Graduação"/"Área
      Coletiva" (e "Comunidade"/"Agenda ao Vivo") continua mudando por tier — isso é só texto, não muda a
@@ -10863,10 +10866,25 @@ function setRole(role){
       ? `<span style="margin-left:auto;display:flex" title="${NEUROPLAT_LOCK_TITLE}">${icon('lock','tiny')}</span>` : '');
     navBiblioteca.dataset.locked = (role==='aluno' && !isNeuroplatUnlocked) ? '1' : '';
   }
+  /* "Estudos de Caso" voltou pra Ferramentas NeuroPlat (pedido da Daiane, dez/2026 — tinha ido pra Painel
+     Profissional e Mentoria antes) — segue a mesma regra de cadeado de Dialogador Científico/Biblioteca
+     Científica (neuroplatLiberado/isNeuroplatUnlocked), não mais "só mentorado". Guardado com
+     "!isClubeOnlyView" pelo mesmo motivo do estudosBtn logo acima: pra não sobrescrever o cadeado
+     genérico (com o texto do Clube) que o bloco isClubeOnlyView já tiver desenhado nele. */
+  const estudosDeCasoBtn = document.querySelector('.nav-item[data-view="estudosdecaso"]');
+  if(estudosDeCasoBtn){
+    estudosDeCasoBtn.style.display = role==='aluno' ? 'flex' : 'none';
+    if(!isClubeOnlyView){
+      const [edcIc,edcLabel] = NAV_LABELS.estudosdecaso;
+      estudosDeCasoBtn.innerHTML = (role==='aluno' && !isNeuroplatUnlocked)
+        ? `${icon(edcIc)}<span>${edcLabel}</span><span style="margin-left:auto;display:flex" title="${NEUROPLAT_LOCK_TITLE}">${icon('lock','tiny')}</span>`
+        : `${icon(edcIc)}<span>${edcLabel}</span>`;
+    }
+  }
   const NAV_ORDER_UNIFICADA = [
     ['id','nav-group-coletiva'], ['view','aulas'], ['view','agenda'], ['view','comunidade'], ['view','ranking'], ['view','clubelivro'],
-    ['id','nav-group-neuroplat'], ['view','estudos'], ['id','nav-biblioteca-science'],
-    ['id','nav-group-metodo'], ['view','painel'], ['view','palestras'], ['view','projetoacademico'], ['view','biblioteca'], ['view','estudosdecaso'],
+    ['id','nav-group-neuroplat'], ['view','estudos'], ['id','nav-biblioteca-science'], ['view','estudosdecaso'],
+    ['id','nav-group-metodo'], ['view','painel'], ['view','palestras'], ['view','projetoacademico'], ['view','biblioteca'],
     ['id','nav-group-individual'], ['view','dashboard'], ['view','dashboardmentoria'], ['view','metas'], ['view','sessoes'],
     ['id','nav-group-integracao'], ['id','nav-prontuarios'], ['id','nav-neurotodasidades'],
   ];
@@ -14108,7 +14126,10 @@ function renderInicioPgncc(s){
    saiu de Ferramentas NeuroPlat e foi pra Painel Profissional e Mentoria, por isso agora segue a MESMA
    regra de acesso desse grupo — só mentorado (ver setRole) — em vez de neuroplatLiberado(). */
 function renderEstudosDeCaso(){
-  if(currentRole==='aluno' && getViewingTier()!=='mentorado'){
+  /* Estudos de Caso voltou pra Ferramentas NeuroPlat (pedido da Daiane, dez/2026) — cadeado usa a mesma
+     regra de Dialogador Científico/Biblioteca Científica (neuroplatLiberado: Formação, Pós-Graduação e
+     Mentoria), não mais "só mentorado". */
+  if(currentRole==='aluno' && !neuroplatLiberado()){
     renderBloqueioMentorados('estudosdecaso', 'Estudos de Caso', estudosDeCasoPreviewHtml(), TEXTO_ESTUDOS_DE_CASO);
     return;
   }

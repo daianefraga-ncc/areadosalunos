@@ -507,8 +507,13 @@
   .chk-favoritos{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-dim);cursor:pointer;}
   .biblioteca-filtros .chk-favoritos{flex:0 0 auto;padding:0 4px;}
   /* Chips de módulo (filtro por tópico) + grade de cartões da Biblioteca Científica reformulada —
-     um chip por módulo real do curso (ver modulosDoCurso('pgncc')), não mais um <select>. */
-  .biblio-chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px;}
+     um chip por módulo real do curso (ver modulosDoCurso('pgncc')), não mais um <select>. Pedido da
+     Daiane (dez/2026): com o curso de verdade (bem mais de 10 módulos), quebrar linha pra caber todo
+     mundo ficava poluído — então a fileira rola na horizontal (uma do lado da outra), reaproveitando o
+     mesmo carrinho com setas já usado nas fileiras de curso da tela de Aulas (ver .row-scroll-wrap/
+     .row-scroll-btn e bindChipRowScroll). */
+  .biblio-chip-row{display:flex;flex-wrap:nowrap;gap:8px;margin-bottom:4px;overflow-x:auto;scroll-behavior:smooth;scrollbar-width:none;}
+  .biblio-chip-row::-webkit-scrollbar{display:none;}
   .biblio-search-wrap{position:relative;margin-bottom:14px;}
   .biblio-search-wrap .icon{position:absolute;left:15px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--text-mute);pointer-events:none;}
   .biblio-search-input{width:100%;background:var(--bg-card);border:1px solid var(--border);border-radius:999px;color:var(--text);padding:10px 16px 10px 42px;font-size:13px;font-family:inherit;}
@@ -11712,6 +11717,32 @@ function bindBibliotecaModuloChips(rowId, onSelect){
     onSelect(btn.dataset.modulo);
   });
 }
+/* Setas de rolar a fileira de chips (pedido da Daiane, dez/2026 — ver comentário em .biblio-chip-row).
+   Mesmo comportamento de bindRowScrollers() (usado nas fileiras de curso da tela de Aulas), só que
+   escopado a UM elemento pelo id em vez de document.querySelectorAll('.row-scroll') — a Biblioteca
+   Científica é um modal reaberto várias vezes na mesma sessão, então usar a versão global aqui iria
+   grudar um listener novo nas fileiras de Aulas (se essa view já tiver sido desenhada antes) a cada
+   vez que o modal abre. */
+function bindChipRowScroll(rowId){
+  const row = document.getElementById(rowId);
+  const wrap = row && row.closest('.row-scroll-wrap');
+  if(!wrap) return;
+  const btnLeft = wrap.querySelector('.row-scroll-btn.left');
+  const btnRight = wrap.querySelector('.row-scroll-btn.right');
+  if(!btnLeft || !btnRight) return;
+  const updateBtns = ()=>{
+    const canScroll = row.scrollWidth > row.clientWidth + 4;
+    btnLeft.classList.toggle('is-hidden', !canScroll || row.scrollLeft <= 4);
+    btnRight.classList.toggle('is-hidden', !canScroll || row.scrollLeft >= row.scrollWidth - row.clientWidth - 4);
+  };
+  row.addEventListener('scroll', updateBtns);
+  row.addEventListener('wheel',(e)=>{
+    if(Math.abs(e.deltaY) > Math.abs(e.deltaX)){ row.scrollLeft += e.deltaY; e.preventDefault(); }
+  }, {passive:false});
+  btnLeft.addEventListener('click', ()=>row.scrollBy({left:-240, behavior:'smooth'}));
+  btnRight.addEventListener('click', ()=>row.scrollBy({left:240, behavior:'smooth'}));
+  updateBtns();
+}
 function tipoEstudoCardHtml(tipoCode){
   const fav = MEUS_TIPOS_FAVORITOS.has(tipoCode);
   const label = TIPO_ESTUDO_LABELS[tipoCode] || tipoCode;
@@ -11841,7 +11872,11 @@ function abrirBibliotecaScienceUpdate(){
         ${icon('search')}
         <input type="text" class="biblio-search-input" id="biblioteca-top-busca" placeholder="Pesquisar por título, autor ou periódico..." value="${escapeAttr(bibliotecaTopBusca)}">
       </div>
-      <div class="biblio-chip-row" id="biblioteca-top-modulo-chips">${bibliotecaModuloChipsHtml(bibliotecaTopModulo)}</div>
+      <div class="row-scroll-wrap">
+        <button type="button" class="row-scroll-btn left is-hidden" aria-label="Rolar para a esquerda">${icon('back')}</button>
+        <div class="biblio-chip-row" id="biblioteca-top-modulo-chips">${bibliotecaModuloChipsHtml(bibliotecaTopModulo)}</div>
+        <button type="button" class="row-scroll-btn right is-hidden" aria-label="Rolar para a direita">${icon('back')}</button>
+      </div>
       <div id="biblioteca-top-area"></div>
       <div class="modal-actions"><button class="btn-outline" id="modal-close-2">Fechar</button></div>
     </div>
@@ -11855,6 +11890,7 @@ function abrirBibliotecaScienceUpdate(){
     bibliotecaTopModulo = modulo;
     bibliotecaTopRender();
   });
+  bindChipRowScroll('biblioteca-top-modulo-chips');
   bibliotecaTopRender();
 }
 // Lista de artigos de um tipo específico (aberta a partir de um cartão de classificação) — busca,
@@ -11874,7 +11910,11 @@ function abrirBibliotecaTipoLista(tipoCode){
         ${icon('search')}
         <input type="text" class="biblio-search-input" id="biblioteca-science-busca" placeholder="Pesquisar por título, autor ou periódico...">
       </div>
-      <div class="biblio-chip-row" id="biblioteca-science-modulo-chips">${bibliotecaModuloChipsHtml(bibliotecaModuloAtivo)}</div>
+      <div class="row-scroll-wrap">
+        <button type="button" class="row-scroll-btn left is-hidden" aria-label="Rolar para a esquerda">${icon('back')}</button>
+        <div class="biblio-chip-row" id="biblioteca-science-modulo-chips">${bibliotecaModuloChipsHtml(bibliotecaModuloAtivo)}</div>
+        <button type="button" class="row-scroll-btn right is-hidden" aria-label="Rolar para a direita">${icon('back')}</button>
+      </div>
       <div class="biblio-filtros-row">
         <label class="chk-favoritos"><input type="checkbox" id="biblioteca-science-fav"> ${icon('star','tiny')} Só favoritos</label>
       </div>
@@ -11892,6 +11932,7 @@ function abrirBibliotecaTipoLista(tipoCode){
     bibliotecaModuloAtivo = modulo;
     bibliotecaScienceFiltrar();
   });
+  bindChipRowScroll('biblioteca-science-modulo-chips');
   bibliotecaScienceFiltrar();
 }
 /* ---- "Transforme ciência em conteúdo" — gera, com IA, uma peça de divulgação a partir da ficha real

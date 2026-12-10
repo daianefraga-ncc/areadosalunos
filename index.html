@@ -517,17 +517,18 @@
   .biblio-filtros-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:4px;}
   .biblio-chip{font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-dim);cursor:pointer;transition:background .15s,border-color .15s,color .15s;flex-shrink:0;white-space:nowrap;}
   .biblio-chip:hover{border-color:var(--accent);}
-  .biblio-chip.ativo{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .biblio-chip.ativo{background:#d9a53c;border-color:#d9a53c;color:#241a0f;}
   .biblio-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;}
   @media (max-width:640px){ .biblio-card-grid{grid-template-columns:1fr;} }
-  .biblio-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .15s;text-align:left;}
-  .biblio-card:hover{border-color:var(--accent);transform:translateY(-2px);}
+  .biblio-card{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s;text-align:left;}
+  .biblio-card:hover{border-color:#d9a53c;transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.18);}
   .biblio-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
-  .biblio-card-title{font-size:13px;line-height:1.35;color:var(--text);}
+  .biblio-card-title{font-size:14.5px;font-weight:700;line-height:1.3;color:#a9741f;}
   .biblio-card-fav{flex-shrink:0;width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--bg-elev);display:flex;align-items:center;justify-content:center;color:var(--text-mute);}
   .biblio-card-fav.ativo{background:rgba(217,165,60,.15);border-color:#d9a53c;color:#a9741f;}
   .biblio-card-tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
-  .biblio-card-resumo{font-size:11.5px;color:var(--text-dim);line-height:1.5;margin:0;}
+  .biblio-card-resumo{font-size:12px;color:var(--text-dim);line-height:1.55;margin:8px 0 0;}
+  .biblio-card-qtd{display:inline-block;font-size:11px;font-weight:600;color:var(--text-mute);background:var(--bg-elev);border-radius:999px;padding:3px 10px;margin-top:10px;}
   /* Painel "Transforme ciência em conteúdo". */
   .gerador-form{display:flex;flex-direction:column;gap:10px;margin-top:6px;}
   .gerador-resultado{white-space:pre-wrap;background:var(--bg-elev);border-radius:var(--radius-sm);padding:14px;font-size:13px;line-height:1.55;margin-top:10px;max-height:360px;overflow:auto;}
@@ -8578,14 +8579,17 @@ function neuroplatLiberado(){
    Biblioteca Científica; qualquer tier que não seja mentorado, pros Estudos de Caso) quanto, pra Estudos
    de Caso, na própria tela de quem já tem acesso (ainda "em desenvolvimento"). Nunca escrever conteúdo
    científico por conta própria — isso aqui é só texto institucional/comercial da própria Daiane. */
-const TEXTO_DIALOGADOR_CIENTIFICO = 'Imagine ter à sua disposição uma ferramenta que permite dialogar diretamente com os estudos científicos.\n\nO Dialogador Científico NCC foi desenvolvido para tornar a ciência mais acessível, facilitar a leitura crítica de artigos e ampliar sua autonomia científica, inclusive diante de publicações complexas ou em outros idiomas.\n\nEssa é uma das experiências exclusivas dos nossos alunos da Formação, Pós-Graduação e Mentoria NCC.\n\nQue tal ter a ciência ainda mais presente no seu cotidiano profissional?';
+const TEXTO_DIALOGADOR_CIENTIFICO = '**Imagine ter à sua disposição uma ferramenta que permite dialogar diretamente com os estudos científicos.**\n\nO Dialogador Científico NCC foi desenvolvido para tornar a ciência mais acessível, facilitar a leitura crítica de artigos e ampliar sua autonomia científica, inclusive diante de publicações complexas ou em outros idiomas.\n\nEssa é uma das experiências exclusivas dos nossos alunos da Formação, Pós-Graduação e Mentoria NCC.';
 const TEXTO_BIBLIOTECA_CIENTIFICA = 'A Biblioteca Científica NCC reúne um acervo de publicações nacionais e internacionais, cuidadosamente selecionadas e organizadas por temáticas, para que você encontre com facilidade as evidências científicas que precisa.\n\nEssa é uma das experiências exclusivas dos nossos alunos da Formação, Pós-Graduação e Mentoria NCC.';
 const TEXTO_ESTUDOS_DE_CASO = 'Neste espaço, você terá acesso a casos selecionados para análise e discussão coletiva, nos quais poderá exercitar seu raciocínio clínico ou pedagógico, formular hipóteses, relacionar conhecimentos neurobiológicos às manifestações comportamentais e discutir possibilidades de intervenção.\n\nA proposta é que profissionais de diferentes áreas da infância compartilhem suas percepções, fundamentem seus argumentos em evidências científicas e aprendam também com o raciocínio dos colegas.';
 /* Alguns textos de bloqueio (ver TEXTO_* acima) vêm em vários parágrafos (separados por uma linha em
    branco) — isso vira um <p> por parágrafo, cada um escapado, em vez de um <p> só (que colapsaria as
    quebras de linha, já que HTML ignora \n). Pra um texto de um parágrafo só, funciona igual a antes. */
 function textoParagrafosHtml(texto){
-  return String(texto).split('\n\n').map(p=>`<p>${escapeHtml(p)}</p>`).join('');
+  /* Suporta **negrito** (markdown bem simples, só pra dar destaque a uma frase dentro do texto — ver
+     TEXTO_DIALOGADOR_CIENTIFICO) — escapeHtml roda primeiro, então isso é seguro mesmo se o texto
+     tivesse `<`/`>`/`&` de verdade. */
+  return String(texto).split('\n\n').map(p=>`<p>${escapeHtml(p).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>`).join('');
 }
 
 function timeAgo(iso){
@@ -11689,11 +11693,24 @@ let bibliotecaModuloAtivo = ''; // '' = "Todos os módulos"; só usado dentro da
 let bibliotecaTopModulo = ''; // módulo escolhido na tela principal (antes de entrar num tipo) — estado separado do de cima
 let bibliotecaTopBusca = ''; // palavra-chave digitada na tela principal — mantida pra sobreviver a reabertura (ex.: ao voltar da ficha de um estudo)
 let MEUS_TIPOS_FAVORITOS = new Set(); // favoritar uma categoria (não um artigo) — só nesta sessão, não persiste no banco
-function bibliotecaModuloOpcoesHtml(selecionado){
+/* Chips de filtro por módulo (pedido da Daiane, dez/2026, no lugar do <select> de antes — igual ao
+   mockup que ela mandou). O "clique" é tratado com um único listener por tela, ligado na própria linha
+   de chips (delegação de evento) — ver bindBibliotecaModuloChips. */
+function bibliotecaModuloChipsHtml(selecionado){
   const modulos = modulosDoCurso('pgncc');
-  const opcoes = [`<option value="">Todos os módulos</option>`]
-    .concat(modulos.map(m=>`<option value="${m.id}" ${selecionado===m.id?'selected':''}>${escapeHtml(m.nome)}</option>`));
-  return opcoes.join('');
+  const chips = [{id:'',nome:'Todos os módulos'}, ...modulos];
+  return chips.map(m=>`<button type="button" class="biblio-chip${selecionado===m.id?' ativo':''}" data-modulo="${escapeAttr(m.id)}">${escapeHtml(m.nome)}</button>`).join('');
+}
+function bindBibliotecaModuloChips(rowId, onSelect){
+  const row = document.getElementById(rowId);
+  if(!row) return;
+  row.addEventListener('click',(e)=>{
+    const btn = e.target.closest('.biblio-chip');
+    if(!btn || !row.contains(btn)) return;
+    row.querySelectorAll('.biblio-chip').forEach(c=>c.classList.remove('ativo'));
+    btn.classList.add('ativo');
+    onSelect(btn.dataset.modulo);
+  });
 }
 function tipoEstudoCardHtml(tipoCode){
   const fav = MEUS_TIPOS_FAVORITOS.has(tipoCode);
@@ -11707,7 +11724,7 @@ function tipoEstudoCardHtml(tipoCode){
         <button type="button" class="biblio-card-fav${fav?' ativo':''}" data-fav-tipo="${tipoCode}" title="${fav?'Remover dos favoritos':'Favoritar'}">${fav? fillIcon('star','tiny') : icon('star','tiny')}</button>
       </div>
       ${def? `<p class="biblio-card-resumo">${escapeHtml(def)}</p>` : ''}
-      <p class="section-sub" style="margin:8px 0 0;font-size:11.5px">${qtd? `${qtd} estudo${qtd===1?'':'s'} na biblioteca` : 'Nenhum estudo cadastrado ainda'}</p>
+      <span class="biblio-card-qtd">${qtd? `${qtd} estudo${qtd===1?'':'s'} na biblioteca` : 'Nenhum estudo cadastrado ainda'}</span>
     </div>`;
 }
 function estudoBibliotecaCardHtml(n){
@@ -11824,9 +11841,7 @@ function abrirBibliotecaScienceUpdate(){
         ${icon('search')}
         <input type="text" class="biblio-search-input" id="biblioteca-top-busca" placeholder="Pesquisar por título, autor ou periódico..." value="${escapeAttr(bibliotecaTopBusca)}">
       </div>
-      <div class="biblio-filtros-row">
-        <select class="ps-input" id="biblioteca-top-modulo" style="max-width:320px">${bibliotecaModuloOpcoesHtml(bibliotecaTopModulo)}</select>
-      </div>
+      <div class="biblio-chip-row" id="biblioteca-top-modulo-chips">${bibliotecaModuloChipsHtml(bibliotecaTopModulo)}</div>
       <div id="biblioteca-top-area"></div>
       <div class="modal-actions"><button class="btn-outline" id="modal-close-2">Fechar</button></div>
     </div>
@@ -11836,8 +11851,8 @@ function abrirBibliotecaScienceUpdate(){
   document.getElementById('modal-close-2').addEventListener('click',closeModal);
   document.getElementById('biblioteca-back').addEventListener('click',openEstudosDiaMural);
   document.getElementById('biblioteca-top-busca').addEventListener('input',bibliotecaTopRender);
-  document.getElementById('biblioteca-top-modulo').addEventListener('change',(e)=>{
-    bibliotecaTopModulo = e.target.value;
+  bindBibliotecaModuloChips('biblioteca-top-modulo-chips', (modulo)=>{
+    bibliotecaTopModulo = modulo;
     bibliotecaTopRender();
   });
   bibliotecaTopRender();
@@ -11859,8 +11874,8 @@ function abrirBibliotecaTipoLista(tipoCode){
         ${icon('search')}
         <input type="text" class="biblio-search-input" id="biblioteca-science-busca" placeholder="Pesquisar por título, autor ou periódico...">
       </div>
+      <div class="biblio-chip-row" id="biblioteca-science-modulo-chips">${bibliotecaModuloChipsHtml(bibliotecaModuloAtivo)}</div>
       <div class="biblio-filtros-row">
-        <select class="ps-input" id="biblioteca-science-modulo" style="max-width:320px">${bibliotecaModuloOpcoesHtml(bibliotecaModuloAtivo)}</select>
         <label class="chk-favoritos"><input type="checkbox" id="biblioteca-science-fav"> ${icon('star','tiny')} Só favoritos</label>
       </div>
       <div class="biblio-card-grid" id="biblioteca-science-lista"></div>
@@ -11873,8 +11888,8 @@ function abrirBibliotecaTipoLista(tipoCode){
   document.getElementById('biblioteca-back').addEventListener('click',abrirBibliotecaScienceUpdate);
   document.getElementById('biblioteca-science-busca').addEventListener('input',bibliotecaScienceFiltrar);
   document.getElementById('biblioteca-science-fav').addEventListener('change',bibliotecaScienceFiltrar);
-  document.getElementById('biblioteca-science-modulo').addEventListener('change',(e)=>{
-    bibliotecaModuloAtivo = e.target.value;
+  bindBibliotecaModuloChips('biblioteca-science-modulo-chips', (modulo)=>{
+    bibliotecaModuloAtivo = modulo;
     bibliotecaScienceFiltrar();
   });
   bibliotecaScienceFiltrar();

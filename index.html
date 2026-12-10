@@ -1697,7 +1697,10 @@
      pra aquela tela (ex.: função que gera o conteúdo real não existe/falhou), o cartão aparece sozinho,
      sem nada ao fundo — nunca quebra o layout. */
   .locked-wrap{position:relative;min-height:380px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:18px;}
-  .locked-preview{position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none;filter:blur(1px) saturate(.9) brightness(.95);opacity:1;-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.95) 0%,rgba(0,0,0,.65) 70%,rgba(0,0,0,.2) 100%);mask-image:linear-gradient(to bottom,rgba(0,0,0,.95) 0%,rgba(0,0,0,.65) 70%,rgba(0,0,0,.2) 100%);}
+  .locked-preview{position:absolute;inset:0;overflow:hidden;padding:26px 28px;box-sizing:border-box;pointer-events:none;user-select:none;filter:blur(1px) saturate(.9) brightness(.95);opacity:1;-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.95) 0%,rgba(0,0,0,.65) 70%,rgba(0,0,0,.2) 100%);mask-image:linear-gradient(to bottom,rgba(0,0,0,.95) 0%,rgba(0,0,0,.65) 70%,rgba(0,0,0,.2) 100%);}
+  /* Sem esse padding, o conteúdo da prévia (que é só o innerHTML da view real, sem o padding que ela
+     normalmente ganha de ".content") ficava colado nas bordas arredondadas do cartão — cortando visualmente
+     o topo da primeira linha de texto (pedido da Daiane, dez/2026: "todos estão cortando uma parte de cima"). */
   .locked-preview *{pointer-events:none!important;}
 
   /* ---- "Encolher/expandir" itens das listas de Conteúdo (ver conteudoExpandidos no JS) ---- */
@@ -8574,8 +8577,8 @@ function neuroplatLiberado(){
    Biblioteca Científica; qualquer tier que não seja mentorado, pros Estudos de Caso) quanto, pra Estudos
    de Caso, na própria tela de quem já tem acesso (ainda "em desenvolvimento"). Nunca escrever conteúdo
    científico por conta própria — isso aqui é só texto institucional/comercial da própria Daiane. */
-const TEXTO_DIALOGADOR_CIENTIFICO = 'Imagine ter à sua disposição uma ferramenta que permite dialogar diretamente com os estudos científicos.\n\nLeia artigos de diferentes países, faça perguntas em português, compreenda metodologias, aprofunde-se nos mecanismos neurobiológicos, identifique os principais achados e as limitações dos estudos e, principalmente, descubra como esse conhecimento pode contribuir para a sua prática profissional.\n\nO Dialogador Científico NCC foi desenvolvido para tornar a ciência mais acessível, facilitar a leitura crítica de artigos e ampliar sua autonomia científica, inclusive diante de publicações complexas ou em outros idiomas.\n\nEssa é uma das experiências exclusivas dos nossos alunos da Formação, Pós-Graduação e Mentoria NCC.\n\nQue tal ter a ciência ainda mais presente no seu cotidiano profissional?';
-const TEXTO_BIBLIOTECA_CIENTIFICA = 'Menos tempo procurando estudos, mais tempo compreendendo a ciência e aplicando o conhecimento.\n\nA Biblioteca Científica NCC reúne um acervo de publicações nacionais e internacionais, cuidadosamente selecionadas e organizadas por temáticas, para que você encontre com facilidade as evidências científicas que precisa.\n\nEssa é uma das experiências exclusivas dos nossos alunos da Formação, Pós-Graduação e Mentoria NCC.\n\nQue tal ter a literatura científica que fundamenta a sua atuação profissional sempre ao seu alcance?';
+const TEXTO_DIALOGADOR_CIENTIFICO = 'Imagine ter à sua disposição uma ferramenta que permite dialogar diretamente com os estudos científicos.\n\nO Dialogador Científico NCC foi desenvolvido para tornar a ciência mais acessível, facilitar a leitura crítica de artigos e ampliar sua autonomia científica, inclusive diante de publicações complexas ou em outros idiomas.\n\nEssa é uma das experiências exclusivas dos nossos alunos da Formação, Pós-Graduação e Mentoria NCC.\n\nQue tal ter a ciência ainda mais presente no seu cotidiano profissional?';
+const TEXTO_BIBLIOTECA_CIENTIFICA = 'A Biblioteca Científica NCC reúne um acervo de publicações nacionais e internacionais, cuidadosamente selecionadas e organizadas por temáticas, para que você encontre com facilidade as evidências científicas que precisa.\n\nEssa é uma das experiências exclusivas dos nossos alunos da Formação, Pós-Graduação e Mentoria NCC.';
 const TEXTO_ESTUDOS_DE_CASO = 'Neste espaço, você terá acesso a casos selecionados para análise e discussão coletiva, nos quais poderá exercitar seu raciocínio clínico ou pedagógico, formular hipóteses, relacionar conhecimentos neurobiológicos às manifestações comportamentais e discutir possibilidades de intervenção.\n\nA proposta é que profissionais de diferentes áreas da infância compartilhem suas percepções, fundamentem seus argumentos em evidências científicas e aprendam também com o raciocínio dos colegas.';
 /* Alguns textos de bloqueio (ver TEXTO_* acima) vêm em vários parágrafos (separados por uma linha em
    branco) — isso vira um <p> por parágrafo, cada um escapado, em vez de um <p> só (que colapsaria as
@@ -10375,7 +10378,7 @@ function openBloqueioMentoradosModal(titulo, texto, previewHtml){
         ${previewHtml? `<div class="locked-preview" aria-hidden="true">${previewHtml}</div>` : ''}
         <div class="locked-view" style="padding:24px 8px 8px;margin:0 auto">
           <div class="locked-icon">${icon('lock')}</div>
-          <h2>${escapeHtml(titulo)} bloqueado</h2>
+          <h2>${escapeHtml(titulo)}</h2>
           ${textoParagrafosHtml(texto)}
           <button class="btn-accent" id="bloqueio-fechar" style="margin-top:18px">Entendi</button>
         </div>
@@ -10397,20 +10400,27 @@ function renderBloqueioMentorados(viewId, titulo, previewHtml, textoCustom){
   // NeuroPlat, liberada pra Pós-Graduação NCC também — ver renderEstudosDeCaso) — sem ele, cai no texto
   // padrão de sempre (exclusivo de mentorados).
   const texto = textoCustom || `${titulo} é exclusivo para mentorados da Mentoria NCC. Fale com a nossa equipe para conhecer o pacote e migrar seu acesso.`;
-  document.getElementById('view-'+viewId).innerHTML = `
+  const container = document.getElementById('view-'+viewId);
+  container.innerHTML = `
     <div class="locked-wrap">
       ${previewHtml? `<div class="locked-preview" aria-hidden="true">${previewHtml}</div>` : ''}
       <div class="locked-view">
         <div class="locked-icon">${icon('lock')}</div>
-        <h2>${escapeHtml(titulo)} bloqueado</h2>
+        <h2>${escapeHtml(titulo)}</h2>
         ${textoParagrafosHtml(texto)}
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">
-          <button class="btn-accent" id="bloqueio-mentorados-voltar">Voltar ao Início</button>
+          <button class="btn-accent" data-action="bloqueio-voltar">Voltar ao Início</button>
           <a class="btn-outline" href="https://wa.me/5548992118883?text=${msgZap}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:7px;color:#25d366;border-color:#25d366">${icon('whatsapp','tiny')} Falar no WhatsApp</a>
         </div>
       </div>
     </div>`;
-  document.getElementById('bloqueio-mentorados-voltar').addEventListener('click', ()=>goTo('inicio'));
+  /* Importante: cada tela de bloqueio dessas fica guardada dentro do seu próprio view-xxx (que continua
+     no DOM, só escondido, mesmo depois que o aluno sai dela) — então várias dessas telas (de views
+     diferentes) acabam coexistindo no documento ao mesmo tempo, cada uma com um botão "Voltar". Usar
+     document.getElementById aqui pegaria sempre o PRIMEIRO desses botões (de uma tela antiga, talvez já
+     escondida), não o que acabou de ser desenhado — por isso o clique "não funcionava" em várias telas.
+     Busca escopada dentro do próprio container corrige isso (pedido da Daiane, dez/2026). */
+  container.querySelector('[data-action="bloqueio-voltar"]').addEventListener('click', ()=>goTo('inicio'));
 }
 /* Prévia estática do Dialogador Científico vazio (sem nenhum artigo ainda) — mesma tela exata de quem
    tem acesso de verdade, só que sem IDs/ouvintes (nunca vira interativa). Baseada no print que a Daiane
@@ -10496,20 +10506,25 @@ function renderBloqueioClube(viewId){
   const msgZap = encodeURIComponent('Olá! Gostaria de saber mais sobre a Formação, a Pós-Graduação ou a Mentoria NCC.');
   const previewHtml = bloqueioPreviewHtml(viewId);
   const texto = CLUBE_TEXTO_CUSTOM[viewId] || `Sua conta tem acesso só ao Clube do Livro. ${titulo} é exclusivo para quem está matriculado na Formação NCC, na Pós-Graduação NCC ou na Mentoria NCC. Fale com a nossa equipe para conhecer essas opções.`;
-  document.getElementById('view-'+viewId).innerHTML = `
+  const container = document.getElementById('view-'+viewId);
+  container.innerHTML = `
     <div class="locked-wrap">
       ${previewHtml? `<div class="locked-preview" aria-hidden="true">${previewHtml}</div>` : ''}
       <div class="locked-view">
         <div class="locked-icon">${icon('lock')}</div>
-        <h2>${escapeHtml(titulo)} bloqueado</h2>
+        <h2>${escapeHtml(titulo)}</h2>
         ${textoParagrafosHtml(texto)}
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">
-          <button class="btn-accent" id="bloqueio-clube-voltar">Voltar ao Clube do Livro</button>
+          <button class="btn-accent" data-action="bloqueio-voltar">Voltar ao Clube do Livro</button>
           <a class="btn-outline" href="https://wa.me/5548992118883?text=${msgZap}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:7px;color:#25d366;border-color:#25d366">${icon('whatsapp','tiny')} Falar no WhatsApp</a>
         </div>
       </div>
     </div>`;
-  document.getElementById('bloqueio-clube-voltar').addEventListener('click', ()=>goTo('clubelivro'));
+  /* Mesma correção de "botão Voltar escopado" usada em renderBloqueioMentorados logo acima (ver o
+     comentário lá) — aqui o problema era ainda mais visível, porque QUALQUER tela que não seja o Clube do
+     Livro passa por essa função pra quem só tem o Clube, então dá pra acumular bem mais desses botões
+     escondidos no DOM ao mesmo tempo. */
+  container.querySelector('[data-action="bloqueio-voltar"]').addEventListener('click', ()=>goTo('clubelivro'));
 }
 function isAnswered(p){
   return p.comments.some(c=>{ const a=getPerson(c.authorId); return a && a.role==='staff'; });
@@ -14360,7 +14375,7 @@ function renderAulas(){
   const cats = orderedCourseCats();
   const cursosExtra = cursosVisiveisPara(s);
   document.getElementById('view-aulas').innerHTML = `
-    <p class="section-sub">Biblioteca de aulas do Neurociência do Comportamento da Criança, organizada pelos mesmos módulos do seu Dashboard — assista no seu ritmo.</p>
+    <p class="section-sub">Aqui, você encontrará aulas cuidadosamente desenvolvidas para aprofundar seus conhecimentos sobre o cérebro em desenvolvimento, os mecanismos neurobiológicos do comportamento e suas implicações na prática profissional. Nossa proposta é tornar o conhecimento científico acessível, compreensível e, principalmente, aplicável aos desafios que você encontra em seu cotidiano profissional.</p>
     ${cats.map((cat,i)=>`
       <div class="category-block">
         <h2 class="section-title">${cat}</h2>
@@ -15865,7 +15880,7 @@ function renderAgenda(){
         ${previewAgenda? `<div class="locked-preview" aria-hidden="true">${previewAgenda}</div>` : ''}
         <div class="locked-view">
           <div class="locked-icon">${icon('lock')}</div>
-          <h2>Encontros ao vivo bloqueados</h2>
+          <h2>Encontros ao vivo</h2>
           <p>Mastermind, Plantão de Dúvidas e Consultório Simulado são exclusivos para mentorados da Mentoria. Fale com a equipe e conheça as condições para migrar seu acesso e participar dos encontros ao vivo.</p>
         </div>
       </div>
@@ -15939,7 +15954,7 @@ function renderAgenda(){
   document.getElementById('view-agenda').innerHTML = `
     <p class="section-sub">${bonusView
       ? 'Como aluno do Método + Bônus, você participa dos encontros ao vivo da mentoria de <strong>terça-feira</strong> (Plantão de Dúvidas) e <strong>sexta-feira</strong> (Consultório Simulado). Os demais encontros aparecem com cadeado — são exclusivos da Mentoria.'
-      : 'Encontros coletivos e individuais com os mentores.'}</p>
+      : 'Agenda das aulas ao vivo da Pós e da Formação NCC.'}</p>
     <h2 class="section-title">${icon('calendar')} Próximos encontros</h2>
     <div class="agenda-list">${upcoming.map(card).join('') || '<p class="section-sub">Nenhum encontro agendado no momento.</p>'}</div>
     <h2 class="section-title">${icon('video')} Gravações anteriores</h2>

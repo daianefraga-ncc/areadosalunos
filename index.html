@@ -10210,7 +10210,16 @@ function renderLogin(){
       errEl.textContent = 'Código de acesso inválido ou já utilizado. Confira com a equipe interna.';
       errEl.style.display='block'; return;
     }
-    const { data, error } = await sb.auth.signUp({ email, password: senha, options:{ data:{ name: nome, initials } } });
+    /* access_code vai junto nos metadados do signUp — assim o gatilho handle_new_user() no banco já
+       aplica o tier na hora de criar a conta, sem depender do localStorage (setPendingAccessCode logo
+       abaixo) pra "lembrar" o código depois. Isso importa porque, com confirmação de e-mail ativada,
+       é comum a pessoa confirmar num navegador/aparelho diferente de onde se cadastrou (ex.: abre o
+       link do e-mail no celular) — nesse caso o localStorage do navegador original nunca é lido de
+       novo, e a conta ficava travada em "sem_acesso" até alguém da equipe corrigir manualmente (foi
+       o que aconteceu com a conta de teste da Daiane, dez/2026). Mantém também o setPendingAccessCode
+       como segunda tentativa (mesmo navegador, ver tryRedeemPendingCode), caso o gatilho não rode por
+       algum motivo. */
+    const { data, error } = await sb.auth.signUp({ email, password: senha, options:{ data:{ name: nome, initials, access_code: codigo } } });
     btn.disabled = false; btn.textContent = 'Criar conta';
     if(error){
       errEl.textContent = /already/i.test(error.message||'') ? 'Este e-mail já está cadastrado.' : 'Não foi possível criar a conta.';

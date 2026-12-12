@@ -1704,6 +1704,12 @@
      sem nada ao fundo — nunca quebra o layout. */
   .locked-wrap{position:relative;min-height:380px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:18px;}
   .locked-preview{position:absolute;inset:0;overflow:hidden;padding:26px 28px;box-sizing:border-box;pointer-events:none;user-select:none;filter:blur(1px) saturate(.9) brightness(.95);opacity:1;-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.95) 0%,rgba(0,0,0,.65) 70%,rgba(0,0,0,.2) 100%);mask-image:linear-gradient(to bottom,rgba(0,0,0,.95) 0%,rgba(0,0,0,.65) 70%,rgba(0,0,0,.2) 100%);}
+  /* Pra "Painel Profissional e Mentoria" (Painel Profissional, Estúdio de Palestras, Projeto Acadêmico,
+     Desenvolvimento de Serviços para a Infância) a Daiane pediu (dez/2026) que o aluno sem acesso (Clube,
+     Pós, Formação) veja o conteúdo real NÍTIDO atrás do cadeado — sem desfocar — pra entender do que se
+     trata o produto; só esses 4 usam essa variante (ver renderBloqueioMentorados). O degradê de
+     esmaecimento continua (ajuda o cartão de bloqueio "emergir" da prévia), só a mistura de cor/blur some. */
+  .locked-preview.sem-blur{filter:none;}
   /* Sem esse padding, o conteúdo da prévia (que é só o innerHTML da view real, sem o padding que ela
      normalmente ganha de ".content") ficava colado nas bordas arredondadas do cartão — cortando visualmente
      o topo da primeira linha de texto (pedido da Daiane, dez/2026: "todos estão cortando uma parte de cima"). */
@@ -10404,16 +10410,18 @@ function openBloqueioMentoradosModal(titulo, texto, previewHtml){
    para a Infância, Dashboard da Mentoria) — mesmo padrão visual já usado no bloqueio da Agenda ao Vivo. O item continua
    aparecendo no menu pra todo mundo (com cadeado), e é só ao clicar que aparece esse aviso pra quem não
    é mentorado, convidando a falar com a equipe sobre o pacote. */
-function renderBloqueioMentorados(viewId, titulo, previewHtml, textoCustom){
+function renderBloqueioMentorados(viewId, titulo, previewHtml, textoCustom, semBlur){
   const msgZap = encodeURIComponent(`Olá! Gostaria de saber mais sobre o pacote da Mentoria NCC para liberar o acesso a "${titulo}".`);
   // textoCustom é só pros itens que também liberam por outro caminho além da Mentoria (ex.: Ferramentas
   // NeuroPlat, liberada pra Pós-Graduação NCC também — ver renderEstudosDeCaso) — sem ele, cai no texto
   // padrão de sempre (exclusivo de mentorados).
   const texto = textoCustom || `${titulo} é exclusivo para mentorados da Mentoria NCC. Fale com a nossa equipe para conhecer o pacote e migrar seu acesso.`;
+  // semBlur=true: usado só pelos 4 itens de "Painel Profissional e Mentoria" (ver chamadas em renderPainel,
+  // palestras, projetoacademico, bibliotecaHtml) — ver comentário em ".locked-preview.sem-blur" no CSS.
   const container = document.getElementById('view-'+viewId);
   container.innerHTML = `
     <div class="locked-wrap">
-      ${previewHtml? `<div class="locked-preview" aria-hidden="true">${previewHtml}</div>` : ''}
+      ${previewHtml? `<div class="locked-preview${semBlur?' sem-blur':''}" aria-hidden="true">${previewHtml}</div>` : ''}
       <div class="locked-view">
         <div class="locked-icon">${icon('lock')}</div>
         <h2>${escapeHtml(titulo)}</h2>
@@ -12261,7 +12269,7 @@ async function enviarPerguntaEstudo(estudoId){
 
 /* ---- Montar Palestra (só Mentoria NCC) ---- */
 function renderPalestras(){
-  if(currentRole==='aluno' && getViewingTier()!=='mentorado'){ renderBloqueioMentorados('palestras', 'Estúdio de Palestras do NCC', palestraListViewHtml()); return; }
+  if(currentRole==='aluno' && getViewingTier()!=='mentorado'){ renderBloqueioMentorados('palestras', 'Estúdio de Palestras do NCC', palestraListViewHtml(), null, true); return; }
   if(palestraAbertaId){
     const p = PALESTRAS.find(x=>x.id==palestraAbertaId);
     if(p){ renderPalestraEditor(p); return; }
@@ -17218,7 +17226,7 @@ function bibliotecaHtml(){
   `;
 }
 function renderBiblioteca(){
-  if(currentRole==='aluno' && getViewingTier()!=='mentorado'){ renderBloqueioMentorados('biblioteca', 'Desenvolvimento de Serviços para a Infância', bibliotecaHtml()); return; }
+  if(currentRole==='aluno' && getViewingTier()!=='mentorado'){ renderBloqueioMentorados('biblioteca', 'Desenvolvimento de Serviços para a Infância', bibliotecaHtml(), null, true); return; }
   document.getElementById('view-biblioteca').innerHTML = bibliotecaHtml();
   document.getElementById('biblioteca-abrir-cursos').addEventListener('click', ()=>{ window.open(CONFIG_LINK_PRONTUARIO || '#', '_blank', 'noopener'); });
   document.getElementById('biblioteca-abrir-programas').addEventListener('click', ()=>{ window.open(CONFIG_LINK_PRONTUARIO || '#', '_blank', 'noopener'); });
@@ -17335,7 +17343,7 @@ function projetoAcademicoStageTabsHtml(){
   return `<div class="pa-stage-tabs">${PA_ETAPAS_TABS.map(t=>`<span class="pa-stage-tab">${escapeHtml(t)} (0)</span>`).join('')}</div>`;
 }
 function renderProjetoAcademico(){
-  if(currentRole==='aluno' && getViewingTier()!=='mentorado'){ renderBloqueioMentorados('projetoacademico', 'Projeto Acadêmico', projetoAcademicoStageTabsHtml()); return; }
+  if(currentRole==='aluno' && getViewingTier()!=='mentorado'){ renderBloqueioMentorados('projetoacademico', 'Projeto Acadêmico', projetoAcademicoStageTabsHtml(), null, true); return; }
   document.getElementById('view-projetoacademico').innerHTML = `
     <p class="section-sub">Etapas do projeto ou artigo científico dentro da Mentoria NCC — planejamento, revisão de literatura, qualificação, coleta de dados, análise, escrita e conclusão. O acompanhamento detalhado de cada etapa, a matriz de evidências e o mapa metodológico ficam no NCC Integração.</p>
     ${projetoAcademicoStageTabsHtml()}
@@ -17566,7 +17574,7 @@ function painelGridHtml(s){
 }
 function renderPainel(){
   const s = getStudent(currentStudentId);
-  if(currentRole==='aluno' && getViewingTier()!=='mentorado'){ renderBloqueioMentorados('painel', 'Painel Profissional', painelGridHtml(s)); return; }
+  if(currentRole==='aluno' && getViewingTier()!=='mentorado'){ renderBloqueioMentorados('painel', 'Painel Profissional', painelGridHtml(s), null, true); return; }
   const el = document.getElementById('view-painel');
   if(!panelQuadrantId){
     el.innerHTML = painelGridHtml(s);

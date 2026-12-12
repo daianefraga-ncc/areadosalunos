@@ -673,6 +673,15 @@
     position:absolute;top:8px;left:8px;background:rgba(0,0,0,0.55);color:#fff;font-size:10px;
     text-transform:uppercase;letter-spacing:.4px;padding:3px 8px;border-radius:20px;
   }
+  /* Módulo ainda bloqueado pelo tempo (ver moduloBloqueadoPorTempo) — mesmo tratamento visual do
+     course-tile bloqueado (tons de cinza + cadeado), pra ficar óbvio que não é um erro. */
+  .modulo-card.is-locked{cursor:not-allowed;}
+  .modulo-card.is-locked:hover{transform:none;border-color:var(--border);}
+  .modulo-card.is-locked .modulo-card-cover{filter:grayscale(1) brightness(.75);}
+  .modulo-card-lock{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  }
+  .modulo-card-lock .icon{width:30px;height:30px;color:#fff;opacity:.9;}
   .curso-block-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
   .curso-block-h .section-sub-inline{font-size:12.5px;color:var(--text-mute);font-weight:400;}
   .curso-block-progresso{font-size:12.5px;color:var(--text-mute);margin:-4px 0 12px;}
@@ -14110,6 +14119,7 @@ function pgnccModulosStatus(s){
 function pgnccProximaAula(s){
   const modulos = modulosDoCurso('pgncc');
   for(const m of modulos){
+    if(moduloBloqueadoPorTempo(m, s)) continue; // módulo ainda não liberado pelo tempo — não sugere aula dele
     const aulas = COURSES.filter(c=>c.moduloId===m.id);
     const proxima = aulas.find(c=>(s.courseProgress[c.id]||0)!==100);
     if(proxima) return {aula:proxima, modulo:m};
@@ -14376,12 +14386,17 @@ function courseTileHtml(c, opts){
   const hideCat = opts && opts.hideCat;
   const s = getStudent(currentStudentId);
   const pct = s ? (s.courseProgress[c.id] || 0) : 0;
-  const locked = isLessonLocked(c.id, s);
+  const sequencialLocked = isLessonLocked(c.id, s);
+  const moduloLocked = !sequencialLocked && isModuloTimeLocked(c, s);
+  const locked = sequencialLocked || moduloLocked;
+  const lockMsg = sequencialLocked
+    ? `Assista ${MIN_WATCH_PCT}% da aula anterior e marque como assistida para liberar`
+    : (moduloLocked ? moduloBloqueioMsg(s) : '');
   const yt = youtubeId(c.videoLink);
   const coverUrl = c.capaUrl || (yt ? `https://img.youtube.com/vi/${yt}/hqdefault.jpg` : '');
   const coverStyle = coverUrl ? `background-image:url('${escapeAttr(coverUrl)}');` : '';
   return `
-    <button class="course-tile ${locked?'is-locked':''}" data-id="${c.id}" ${locked?'data-locked="1"':''}>
+    <button class="course-tile ${locked?'is-locked':''}" data-id="${c.id}" ${locked?`data-locked="1" data-locked-msg="${escapeAttr(lockMsg)}"`:''}>
       <div class="course-thumb ${coverUrl?'has-cover':''}" style="--tint1:${c.tint[0]};--tint2:${c.tint[1]};${coverStyle}">
         <div class="play-badge">${locked? icon('lock') : fillIcon('play','play-fill')}</div>
         ${!locked && pct===100? `<div class="done-badge">${icon('check')}</div>`:''}
@@ -14390,7 +14405,7 @@ function courseTileHtml(c, opts){
       <div class="course-info">
         ${hideCat? '' : `<div class="cat">${c.cat}</div>`}
         <div class="title">${c.title}</div>
-        <div class="meta">${locked? `Assista ${MIN_WATCH_PCT}% da aula anterior e marque como assistida para liberar` : c.duration}</div>
+        <div class="meta">${locked? lockMsg : c.duration}</div>
       </div>
     </button>`;
 }
@@ -14398,7 +14413,7 @@ function bindCourseTiles(){
   document.querySelectorAll('.course-tile').forEach(el=>{
     el.addEventListener('click',()=>{
       if(el.dataset.locked){
-        alert('Esta aula ainda está bloqueada. Assista pelo menos '+MIN_WATCH_PCT+'% da aula anterior e marque-a como assistida para liberá-la.');
+        alert(el.dataset.lockedMsg || 'Esta aula ainda está bloqueada.');
         return;
       }
       openCourseModal(el.dataset.id);
@@ -14431,15 +14446,51 @@ function isLessonLocked(courseId, student){
   const prevId = order[idx-1];
   return (student.courseProgress[prevId]||0) !== 100;
 }
+/* ---- Liberação por tempo dos módulos de Formação/Pós-Graduação (pedido da Daiane, dez/2026) ----
+   Só o Módulo 1 de cada curso (Formação/Pós) fica liberado assim que o aluno entra; os demais módulos
+   abrem sozinhos DIAS_LIBERACAO_MODULOS dias depois da data de matrícula (s.cadastro.dataMatricula) —
+   não depende de progresso nem de assistir nada, é só o calendário. Não precisa checar o tier do aluno
+   aqui: só quem é da Pós-Graduação, da Formação, ou da Mentoria com um desses programas extras (ver
+   studentProgramSet/cursosVisiveisPara) chega a ver esses módulos pra começo de conversa — então
+   bloquear "o módulo" já cobre exatamente os três grupos que a Daiane pediu, sem duplicar a regra de
+   tier. Equipe interna e quem tem aulasLiberadas=true (liberação manual) nunca ficam bloqueados. */
+const DIAS_LIBERACAO_MODULOS = 7;
+function dataLiberacaoModulos(student){
+  const iso = (student.cadastro && student.cadastro.dataMatricula) || new Date().toISOString().slice(0,10);
+  const [y,m,d] = iso.split('-').map(Number);
+  const dt = new Date(y, m-1, d);
+  dt.setDate(dt.getDate() + DIAS_LIBERACAO_MODULOS);
+  return dt;
+}
+function moduloBloqueadoPorTempo(modulo, student){
+  if(currentRole==='staff') return false;
+  if(!student || !modulo) return false;
+  if(student.aulasLiberadas) return false;
+  const modulos = modulosDoCurso(modulo.cursoId);
+  const idx = modulos.findIndex(m=>m.id===modulo.id);
+  if(idx<=0) return false; // Módulo 1 nunca é bloqueado
+  return new Date() < dataLiberacaoModulos(student);
+}
+function isModuloTimeLocked(course, student){
+  if(!course.moduloId) return false;
+  const modulo = getCursoModulo(course.moduloId);
+  return modulo ? moduloBloqueadoPorTempo(modulo, student) : false;
+}
+function moduloBloqueioMsg(student){
+  return `Este módulo libera automaticamente ${DIAS_LIBERACAO_MODULOS} dias após sua matrícula, no dia ${formatDateObjBR(dataLiberacaoModulos(student))}.`;
+}
 /* Cartão de um módulo de Formação/Pós-Graduação (capa em pé + "Módulo N" + nome) — clicar abre a lista
    de aulas daquele módulo (openCursoModuloModal). O número do badge é sempre a posição real (ordem),
    nunca depende do que foi digitado no nome. */
-function moduloCardHtml(modulo, idx){
+function moduloCardHtml(modulo, idx, student){
   const style = modulo.capaUrl ? `background-image:url('${escapeAttr(modulo.capaUrl)}');` : '';
+  const bloqueado = moduloBloqueadoPorTempo(modulo, student);
+  const msg = bloqueado ? moduloBloqueioMsg(student) : '';
   return `
-    <button type="button" class="modulo-card" data-modulo-id="${modulo.id}" title="${escapeAttr(modulo.nome)}">
+    <button type="button" class="modulo-card ${bloqueado?'is-locked':''}" data-modulo-id="${modulo.id}" title="${escapeAttr(bloqueado? msg : modulo.nome)}" ${bloqueado?`data-locked="1" data-locked-msg="${escapeAttr(msg)}"`:''}>
       <div class="modulo-card-cover ${modulo.capaUrl?'has-cover':''}" style="${style}">
-        ${!modulo.capaUrl? icon('film','modulo-card-placeholder') : ''}
+        ${!modulo.capaUrl && !bloqueado? icon('film','modulo-card-placeholder') : ''}
+        ${bloqueado? `<div class="modulo-card-lock">${icon('lock')}</div>` : ''}
         <div class="modulo-card-badge">Módulo ${idx+1}</div>
       </div>
     </button>`;
@@ -14462,7 +14513,7 @@ function cursoBlockHtml(curso, i, s){
       ${modulos.length? `
         <div class="row-scroll-wrap">
           <button type="button" class="row-scroll-btn left is-hidden" aria-label="Rolar para a esquerda">${icon('back')}</button>
-          <div class="row-scroll" id="row-scroll-curso-${i}">${modulos.map((m,idx)=>moduloCardHtml(m,idx)).join('')}</div>
+          <div class="row-scroll" id="row-scroll-curso-${i}">${modulos.map((m,idx)=>moduloCardHtml(m,idx,s)).join('')}</div>
           <button type="button" class="row-scroll-btn right is-hidden" aria-label="Rolar para a direita">${icon('back')}</button>
         </div>
       ` : `<p class="modulo-empty">Em breve — a equipe ainda está publicando os módulos.</p>`}
@@ -14470,7 +14521,10 @@ function cursoBlockHtml(curso, i, s){
 }
 function bindCursoModuloCards(){
   document.querySelectorAll('.modulo-card').forEach(el=>{
-    el.addEventListener('click',()=>openCursoModuloModal(el.dataset.moduloId));
+    el.addEventListener('click',()=>{
+      if(el.dataset.locked){ alert(el.dataset.lockedMsg || 'Este módulo ainda está bloqueado.'); return; }
+      openCursoModuloModal(el.dataset.moduloId);
+    });
   });
 }
 function renderAulas(){
@@ -14502,6 +14556,13 @@ function renderAulas(){
 async function openCursoModuloModal(moduloId){
   const modulo = getCursoModulo(moduloId);
   if(!modulo) return;
+  /* Trava de segurança: mesmo que algo tente abrir direto (ex.: "Ver módulo" em "Continue de onde
+     parou"), um módulo ainda bloqueado pelo tempo nunca abre a lista de aulas. */
+  const sMod = getStudent(currentStudentId);
+  if(moduloBloqueadoPorTempo(modulo, sMod)){
+    alert(moduloBloqueioMsg(sMod));
+    return;
+  }
   const aulas = COURSES.filter(c=>c.moduloId===moduloId);
   document.getElementById('modal').innerHTML = `
     <div class="modal-body">
@@ -14979,6 +15040,12 @@ function openCourseModal(id){
      esta aula" antigo em cache), uma aula travada pro aluno do curso nunca abre. */
   if(isLessonLocked(id, s)){
     alert('Esta aula ainda está bloqueada. Assista pelo menos '+MIN_WATCH_PCT+'% da aula anterior e marque-a como assistida para liberá-la.');
+    return;
+  }
+  /* Mesma trava por tempo do módulo (ver isModuloTimeLocked) — cobre quem tentar abrir direto por um
+     link/atalho antigo antes do módulo abrir de verdade. */
+  if(isModuloTimeLocked(c, s)){
+    alert(moduloBloqueioMsg(s));
     return;
   }
   const pct = s ? (s.courseProgress[id]||0) : 0;
